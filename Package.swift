@@ -3,12 +3,12 @@
 import PackageDescription
 
 let package = Package(
-    name: "Dial",
+    name: "Coffee",
     platforms: [.macOS(.v15)],
     targets: [
-        .target(name: "DialCore", path: "Sources/DialCore"),
-        .executableTarget(name: "dial", dependencies: ["DialCore"], path: "Sources/dial"),
-        .executableTarget(name: "DialApp", dependencies: ["DialCore"], path: "Sources/DialApp"),
+        .target(name: "CoffeeCore", path: "Sources/CoffeeCore"),
+        .executableTarget(name: "coffee", dependencies: ["CoffeeCore"], path: "Sources/coffee"),
+        .executableTarget(name: "CoffeeApp", dependencies: ["CoffeeCore"], path: "Sources/CoffeeApp"),
     ],
     swiftLanguageModes: [.v5]
 )

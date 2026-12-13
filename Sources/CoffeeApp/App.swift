@@ -1,16 +1,16 @@
 import AppKit
-import DialCore
+import CoffeeCore
 import SwiftUI
 
-// Dial.app: the coffee log built around grinder settings. The bag on the shelf
+// Coffee.app: the coffee log built around grinder settings. The bag on the shelf
 // shows its setting large; a new bag gets a starting setting from its neighbors.
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.regular)
 
-        // Dev aid: DIAL_THEME=dark|light pins the appearance, for screenshots.
-        switch ProcessInfo.processInfo.environment["DIAL_THEME"] {
+        // Dev aid: COFFEE_THEME=dark|light pins the appearance, for screenshots.
+        switch ProcessInfo.processInfo.environment["COFFEE_THEME"] {
         case "dark": NSApp.appearance = NSAppearance(named: .darkAqua)
         case "light": NSApp.appearance = NSAppearance(named: .aqua)
         default: break
@@ -28,11 +28,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 }
 
 @main
-struct DialApp: App {
+struct CoffeeApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
 
     var body: some Scene {
-        Window("Dial", id: "main") { MainWindow() }
+        Window("Coffee", id: "main") { MainWindow() }
             .windowStyle(.hiddenTitleBar)
             .windowBackgroundDragBehavior(.enabled)
             .defaultSize(width: 760, height: 640)

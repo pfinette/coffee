@@ -17,7 +17,7 @@ public struct Bag: Codable, Identifiable, Equatable, Sendable {
     /// The dialed-in setting. Nil until the bag has been dialed.
     public var grind: Double?
 
-    /// What Dial suggested when the bag came in. Kept to learn from the miss.
+    /// What was suggested when the bag came in. Kept to learn from the miss.
     public var suggested: Double?
 
     /// 1 to 5.
@@ -90,13 +90,13 @@ public func formatGrind(_ g: Double) -> String { String(format: "%.1f", g) }
 
 // MARK: - Store
 
-/// The log is one JSON file, shared by the app and the `dial` command.
+/// The log is one JSON file, shared by the app and the `coffee` command.
 /// Every change reads the file fresh, applies itself, and writes atomically,
 /// so neither side overwrites the other's edits.
 public enum Store {
     public static var url: URL {
-        if let path = ProcessInfo.processInfo.environment["DIAL_DATA"] { return URL(fileURLWithPath: path) }
-        return FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".config/dial/coffees.json")
+        if let path = ProcessInfo.processInfo.environment["COFFEE_DATA"] { return URL(fileURLWithPath: path) }
+        return FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".config/coffee/coffees.json")
     }
 
     public static func load() throws -> [Bag] {
@@ -133,13 +133,25 @@ public enum Store {
 
 // MARK: - Finding a bag by name
 
-public struct DialError: Error, LocalizedError {
+public struct CoffeeError: Error, LocalizedError {
     public let message: String
     public init(_ message: String) { self.message = message }
     public var errorDescription: String? { message }
 }
 
 extension Array where Element == Bag {
+    /// The bag with its roaster spelled as the log already spells it: "Perc Coffee" becomes "Perc".
+    public func matchingRoaster(_ bag: Bag) -> Bag {
+        let r = bag.roaster.lowercased()
+        guard !r.isEmpty, let known = map(\.roaster).first(where: { k in
+            let k = k.lowercased()
+            return !k.isEmpty && (r.hasPrefix(k) || k.hasPrefix(r))
+        }) else { return bag }
+        var b = bag
+        b.roaster = known
+        return b
+    }
+
     /// The one bag whose id starts with `query` or whose name contains it.
     public func index(matching query: String) throws -> Int {
         let q = query.lowercased()
@@ -147,7 +159,7 @@ extension Array where Element == Bag {
         let hits = indices.filter { "\(self[$0].roaster) \(self[$0].coffee)".lowercased().contains(q) }
         if hits.count == 1 { return hits[0] }
         if let exact = hits.first(where: { self[$0].coffee.lowercased() == q }) { return exact }
-        if hits.isEmpty { throw DialError("No bag matches \"\(query)\".") }
-        throw DialError("\"\(query)\" matches \(hits.count) bags: " + hits.map { self[$0].coffee }.joined(separator: ", "))
+        if hits.isEmpty { throw CoffeeError("No bag matches \"\(query)\".") }
+        throw CoffeeError("\"\(query)\" matches \(hits.count) bags: " + hits.map { self[$0].coffee }.joined(separator: ", "))
     }
 }

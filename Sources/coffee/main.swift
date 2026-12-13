@@ -1,25 +1,25 @@
-import DialCore
+import CoffeeCore
 import Foundation
 
 let usage = """
-dial: a coffee log built around grinder settings.
+coffee: a log built around grinder settings.
 
-  dial [list] [--json]           every bag, shelf first; --json adds suggestions
-  dial new <link|text> [--dry]   Claude reads the bag, Dial suggests a grind, the bag goes on the shelf
-  dial add --coffee C --origin O --process P [--roaster R] [--roast light|medium|dark] [--decaf]
+  coffee [list] [--json]           every bag, shelf first; --json adds suggestions
+  coffee new <link|text> [--dry]   Claude reads the bag, a starting grind is suggested, the bag goes on the shelf
+  coffee add --coffee C --origin O --process P [--roaster R] [--roast light|medium|dark] [--decaf]
            [--variety V] [--tasting T] [--grind G] [--rating N] [--notes T] [--shelf] [--dry]
-  dial grind <bag> <setting>     record the dialed-in setting
-  dial rate <bag> <1-5> [notes]  rate it, optionally with a comment
-  dial note <bag> <text>         replace the comment
-  dial set <bag> [--coffee C] [--roaster R] [--origin O] [--process P] [--roast R] [--variety V]
+  coffee grind <bag> <setting>     record the dialed-in setting
+  coffee rate <bag> <1-5> [notes]  rate it, optionally with a comment
+  coffee note <bag> <text>         replace the comment
+  coffee set <bag> [--coffee C] [--roaster R] [--origin O] [--process P] [--roast R] [--variety V]
            [--tasting T] [--url U] [--decaf yes|no]   correct a bag's facts
-  dial shelf <bag> [--off]       put a bag on the shelf or take it off
-  dial rm <bag>                  delete a bag
-  dial path                      print the data file's path
+  coffee shelf <bag> [--off]       put a bag on the shelf or take it off
+  coffee rm <bag>                  delete a bag
+  coffee path                      print the data file's path
 
 <bag> is any unique part of the name, or the start of its id.
 Processes: washed, honey, natural, anaerobic, coferment, unknown.
-Data: ~/.config/dial/coffees.json, or $DIAL_DATA.
+Data: ~/.config/coffee/coffees.json, or $COFFEE_DATA.
 """
 
 struct Args {
@@ -40,18 +40,18 @@ struct Args {
     }
 
     func required(_ key: String) throws -> String {
-        guard let v = options[key], !v.isEmpty else { throw DialError("Missing --\(key).") }
+        guard let v = options[key], !v.isEmpty else { throw CoffeeError("Missing --\(key).") }
         return v
     }
 }
 
 func number(_ s: String) throws -> Double {
-    guard let g = Double(s.replacingOccurrences(of: ",", with: ".")) else { throw DialError("\"\(s)\" isn't a grind setting.") }
+    guard let g = Double(s.replacingOccurrences(of: ",", with: ".")) else { throw CoffeeError("\"\(s)\" isn't a grind setting.") }
     return g
 }
 
 func rating(_ s: String) throws -> Int {
-    guard let r = Int(s), (1...5).contains(r) else { throw DialError("A rating runs from 1 to 5.") }
+    guard let r = Int(s), (1...5).contains(r) else { throw CoffeeError("A rating runs from 1 to 5.") }
     return r
 }
 
@@ -97,6 +97,7 @@ func json(_ bags: [Bag], _ log: [Bag]) throws -> String {
 func store(_ bag: Bag, dry: Bool, asJSON: Bool) throws {
     var bag = bag
     let log = try Store.load()
+    bag = log.matchingRoaster(bag)
     let s = Suggest.grind(for: bag, from: log)
     if bag.grind == nil { bag.suggested = s?.grind }
     if !dry { try Store.update { $0.append(bag) } }
@@ -124,7 +125,7 @@ func main() async throws {
     case "list", "ls":
         let log = try Store.load()
         if args.flags.contains("json") { print(try json(log, log)); return }
-        if log.isEmpty { print("No bags yet. Add one with: dial new <link>"); return }
+        if log.isEmpty { print("No bags yet. Add one with: coffee new <link>"); return }
         let shelf = log.filter(\.onShelf)
         if !shelf.isEmpty {
             print("ON THE SHELF")
@@ -134,15 +135,15 @@ func main() async throws {
         log.filter { !$0.onShelf }.sorted { ($0.grind ?? 0) < ($1.grind ?? 0) }.forEach { print(line($0, log)) }
 
     case "new":
-        guard !p.isEmpty else { throw DialError("Give a link or the bag's description.") }
+        guard !p.isEmpty else { throw CoffeeError("Give a link or the bag's description.") }
         var bag = try await Reader.read(p.joined(separator: " "))
         bag.onShelf = true
         try store(bag, dry: args.flags.contains("dry"), asJSON: args.flags.contains("json"))
 
     case "add":
         let o = args.options
-        guard let process = Processing(rawValue: o["process"] ?? "unknown") else { throw DialError("Unknown process \"\(o["process"]!)\".") }
-        guard let roast = Roast(rawValue: o["roast"] ?? "light") else { throw DialError("Roast is light, medium or dark.") }
+        guard let process = Processing(rawValue: o["process"] ?? "unknown") else { throw CoffeeError("Unknown process \"\(o["process"]!)\".") }
+        guard let roast = Roast(rawValue: o["roast"] ?? "light") else { throw CoffeeError("Roast is light, medium or dark.") }
         let bag = Bag(roaster: o["roaster"] ?? "", coffee: try args.required("coffee"), origin: try args.required("origin"),
                       process: process, roast: roast, decaf: args.flags.contains("decaf"), variety: o["variety"],
                       tasting: o["tasting"], grind: try o["grind"].map(number), rating: try o["rating"].map(rating),
@@ -150,13 +151,13 @@ func main() async throws {
         try store(bag, dry: args.flags.contains("dry"), asJSON: args.flags.contains("json"))
 
     case "grind":
-        guard p.count == 2 else { throw DialError("Usage: dial grind <bag> <setting>") }
+        guard p.count == 2 else { throw CoffeeError("Usage: coffee grind <bag> <setting>") }
         let g = try number(p[1])
         let name = try Store.update { bags in let i = try bags.index(matching: p[0]); bags[i].grind = g; return bags[i].coffee }
         print("\(name): \(formatGrind(g))")
 
     case "rate":
-        guard p.count >= 2 else { throw DialError("Usage: dial rate <bag> <1-5> [notes]") }
+        guard p.count >= 2 else { throw CoffeeError("Usage: coffee rate <bag> <1-5> [notes]") }
         let r = try rating(p[1])
         let notes = p.dropFirst(2).joined(separator: " ")
         let name = try Store.update { bags in
@@ -168,19 +169,19 @@ func main() async throws {
         print("\(name): \(dots(r))")
 
     case "note":
-        guard p.count >= 2 else { throw DialError("Usage: dial note <bag> <text>") }
+        guard p.count >= 2 else { throw CoffeeError("Usage: coffee note <bag> <text>") }
         let name = try Store.update { bags in
             let i = try bags.index(matching: p[0]); bags[i].notes = p.dropFirst().joined(separator: " "); return bags[i].coffee
         }
         print("\(name): noted")
 
     case "set":
-        guard p.count == 1, !args.options.isEmpty else { throw DialError("Usage: dial set <bag> --field value") }
+        guard p.count == 1, !args.options.isEmpty else { throw CoffeeError("Usage: coffee set <bag> --field value") }
         let o = args.options
         let known: Set<String> = ["coffee", "roaster", "origin", "process", "roast", "variety", "tasting", "url", "decaf"]
-        if let bad = o.keys.first(where: { !known.contains($0) }) { throw DialError("Unknown field --\(bad).") }
-        let process = try o["process"].map { v in try Processing(rawValue: v) ?? { throw DialError("Unknown process \"\(v)\".") }() }
-        let roast = try o["roast"].map { v in try Roast(rawValue: v) ?? { throw DialError("Roast is light, medium or dark.") }() }
+        if let bad = o.keys.first(where: { !known.contains($0) }) { throw CoffeeError("Unknown field --\(bad).") }
+        let process = try o["process"].map { v in try Processing(rawValue: v) ?? { throw CoffeeError("Unknown process \"\(v)\".") }() }
+        let roast = try o["roast"].map { v in try Roast(rawValue: v) ?? { throw CoffeeError("Roast is light, medium or dark.") }() }
         let name = try Store.update { bags in
             let i = try bags.index(matching: p[0])
             if let v = o["coffee"] { bags[i].coffee = v }
@@ -197,13 +198,13 @@ func main() async throws {
         print("\(name): updated")
 
     case "shelf":
-        guard p.count == 1 else { throw DialError("Usage: dial shelf <bag> [--off]") }
+        guard p.count == 1 else { throw CoffeeError("Usage: coffee shelf <bag> [--off]") }
         let on = !args.flags.contains("off")
         let name = try Store.update { bags in let i = try bags.index(matching: p[0]); bags[i].onShelf = on; return bags[i].coffee }
         print("\(name): \(on ? "on the shelf" : "off the shelf")")
 
     case "rm":
-        guard p.count == 1 else { throw DialError("Usage: dial rm <bag>") }
+        guard p.count == 1 else { throw CoffeeError("Usage: coffee rm <bag>") }
         let name = try Store.update { bags in let i = try bags.index(matching: p[0]); return bags.remove(at: i).coffee }
         print("Deleted \(name)")
 
@@ -214,11 +215,11 @@ func main() async throws {
         print(usage)
 
     default:
-        throw DialError("Unknown command \"\(command)\".\n\n\(usage)")
+        throw CoffeeError("Unknown command \"\(command)\".\n\n\(usage)")
     }
 }
 
 do { try await main() } catch {
-    FileHandle.standardError.write(Data("dial: \(error.localizedDescription)\n".utf8))
+    FileHandle.standardError.write(Data("coffee: \(error.localizedDescription)\n".utf8))
     exit(1)
 }

@@ -4,12 +4,15 @@ import Foundation
 public enum Reader {
     public static func read(_ input: String) async throws -> Bag {
         let trimmed = input.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { throw DialError("Paste a link or the bag's description.") }
+        guard !trimmed.isEmpty else { throw CoffeeError("Paste a link or the bag's description.") }
         let link = URL(string: trimmed).flatMap { $0.scheme?.hasPrefix("http") == true ? $0 : nil }
         var page = trimmed
         if let link { page = try await fetch(link) }
         var bag = try await extract(page)
-        bag.url = link?.absoluteString
+        if let link, var c = URLComponents(url: link, resolvingAgainstBaseURL: false) {
+            c.query = nil
+            bag.url = c.url?.absoluteString
+        }
         return bag
     }
 
@@ -31,9 +34,9 @@ public enum Reader {
 
     static func get(_ url: URL) async throws -> Data {
         var req = URLRequest(url: url, timeoutInterval: 20)
-        req.setValue("Mozilla/5.0 (Macintosh) Dial/0.1", forHTTPHeaderField: "User-Agent")
+        req.setValue("Mozilla/5.0 (Macintosh) Coffee/0.1", forHTTPHeaderField: "User-Agent")
         let (data, resp) = try await URLSession.shared.data(for: req)
-        guard (resp as? HTTPURLResponse)?.statusCode == 200 else { throw DialError("Couldn't open \(url.host() ?? "the link").") }
+        guard (resp as? HTTPURLResponse)?.statusCode == 200 else { throw CoffeeError("Couldn't open \(url.host() ?? "the link").") }
         return data
     }
 
@@ -113,13 +116,13 @@ public enum Reader {
         let status = (resp as? HTTPURLResponse)?.statusCode ?? 0
         guard status == 200 else {
             let message = (json["error"] as? [String: Any])?["message"] as? String ?? "HTTP \(status)"
-            throw DialError("Claude answered \(status): \(message)")
+            throw CoffeeError("Claude answered \(status): \(message)")
         }
-        guard json["stop_reason"] as? String != "refusal" else { throw DialError("Claude declined to read this page.") }
+        guard json["stop_reason"] as? String != "refusal" else { throw CoffeeError("Claude declined to read this page.") }
         let blocks = json["content"] as? [[String: Any]] ?? []
         guard let out = blocks.first(where: { $0["type"] as? String == "text" })?["text"] as? String,
               let facts = try? JSONDecoder().decode(Facts.self, from: Data(out.utf8))
-        else { throw DialError("Claude's answer didn't parse.") }
+        else { throw CoffeeError("Claude's answer didn't parse.") }
 
         return Bag(roaster: facts.roaster, coffee: facts.coffee, origin: facts.origin,
                    process: Processing(rawValue: facts.process) ?? .unknown, roast: Roast(rawValue: facts.roast) ?? .light,
@@ -128,19 +131,21 @@ public enum Reader {
     }
 }
 
-/// The API key comes from the login keychain (service `dial`, account `anthropic-api-key`),
+/// The API key comes from the login keychain (service `coffee`, account `anthropic-api-key`),
 /// then ANTHROPIC_API_KEY, then an `ant auth login` profile.
 enum Credentials {
     case key(String), token(String)
 
     static func find() throws -> Credentials {
-        if let k = run("/usr/bin/security", ["find-generic-password", "-s", "dial", "-a", "anthropic-api-key", "-w"]) { return .key(k) }
+        for service in ["coffee", "dial"] {
+            if let k = run("/usr/bin/security", ["find-generic-password", "-s", service, "-a", "anthropic-api-key", "-w"]) { return .key(k) }
+        }
         if let k = ProcessInfo.processInfo.environment["ANTHROPIC_API_KEY"], !k.isEmpty { return .key(k) }
         for ant in ["/opt/homebrew/bin/ant", "/usr/local/bin/ant", NSHomeDirectory() + "/.local/bin/ant"]
         where FileManager.default.isExecutableFile(atPath: ant) {
             if let t = run(ant, ["auth", "print-credentials", "--access-token"]) { return .token(t) }
         }
-        throw DialError("No Anthropic API key. Add one to the keychain under service \"dial\", account \"anthropic-api-key\".")
+        throw CoffeeError("No Anthropic API key. Add one to the keychain under service \"coffee\", account \"anthropic-api-key\".")
     }
 
     /// Reading through /usr/bin/security avoids a keychain prompt after every ad-hoc rebuild.

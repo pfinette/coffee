@@ -1,4 +1,4 @@
-import DialCore
+import CoffeeCore
 import SwiftUI
 
 /// Paste a link or a description, let Claude read it, see the starting setting, add it to the shelf.
@@ -57,7 +57,7 @@ struct NewBagPanel: View {
             .frame(height: 130)
             .background(RoundedRectangle(cornerRadius: 8).fill(Theme.key))
             .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Theme.edge))
-            Text("Claude reads the process, origin and roast. Dial starts you from the bags most like it.")
+            Text("Claude reads the process, origin and roast. The starting grind comes from the bags most like it.")
                 .sans(13).foregroundStyle(Theme.soft)
         }
     }
@@ -88,7 +88,7 @@ struct NewBagPanel: View {
         failure = nil
         let text = input
         Task {
-            do { bag = try await Reader.read(text) } catch { failure = error.localizedDescription }
+            do { bag = Model.shared.bags.matchingRoaster(try await Reader.read(text)) } catch { failure = error.localizedDescription }
             reading = false
         }
     }

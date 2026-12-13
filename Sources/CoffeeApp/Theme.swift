@@ -10,8 +10,10 @@ enum Theme {
     static let soft = dyn(0x62625E, 0xA6A59E)
     /// Empty rating dots.
     static let mark = dyn(0xB4B4AE, 0x7E7D77)
-    /// The opened bag.
-    static let sel = dyn(0xE7E7E3, 0x393936)
+    /// The band for earlier bags, one step darker than the body.
+    static let side = dyn(0xEBEBE7, 0x272725)
+    /// An opened bag lifts one step lighter than what it sits on.
+    static let lift = dyn(0xFBFBFA, 0x3A3A37)
     static let key = dyn(0xFFFFFF, 0x3E3E3B)
     static let edge = dyn(0xDDDDD9, 0x4A4A46)
     static let now = dyn(0xEC5B13, 0xF4793A)
@@ -76,6 +78,22 @@ struct Key: View {
     }
 }
 
+/// A quiet action: a grey word that turns ink under the pointer.
+struct Action: View {
+    let title: String
+    let action: () -> Void
+    @State private var hover = false
+
+    var body: some View {
+        Button(action: action) {
+            Text(title).sans(13).foregroundStyle(hover ? Theme.ink : Theme.soft).fixedSize().contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .focusEffectDisabled()
+        .onHover { hover = $0 }
+    }
+}
+
 /// Five dots for a 1 to 5 rating. When `rate` is set, a click sets the rating and a click on the current one clears it.
 struct RatingDots: View {
     let rating: Int?
@@ -83,11 +101,13 @@ struct RatingDots: View {
     var rate: ((Int?) -> Void)?
 
     var body: some View {
-        HStack(spacing: size * 0.7) {
+        // Clickable dots get a larger target without spreading apart.
+        let pad: CGFloat = rate == nil ? 0 : 4
+        HStack(spacing: size * 0.7 - pad * 2) {
             ForEach(1...5, id: \.self) { i in
                 let lit = i <= (rating ?? 0)
                 Circle().fill(lit ? Theme.ink : Theme.mark).frame(width: size, height: size)
-                    .padding(rate == nil ? 0 : 4)
+                    .padding(pad)
                     .contentShape(Rectangle())
                     .onTapGesture { rate?(rating == i ? nil : i) }
             }
@@ -99,24 +119,5 @@ struct RatingDots: View {
             let r = rating ?? 0
             rate(dir == .increment ? min(r + 1, 5) : r > 1 ? r - 1 : nil)
         }
-    }
-}
-
-/// A scroll bar without the system's white track. Goes behind a ScrollView's content.
-struct QuietScroller: NSViewRepresentable {
-    func makeNSView(context: Context) -> NSView { Finder() }
-    func updateNSView(_ v: NSView, context: Context) {}
-
-    private final class Finder: NSView {
-        override func viewDidMoveToWindow() {
-            guard let scroll = enclosingScrollView, !(scroll.verticalScroller is Scroller) else { return }
-            scroll.verticalScroller = Scroller()
-            scroll.verticalScroller?.alphaValue = 0.5
-        }
-    }
-
-    private final class Scroller: NSScroller {
-        override class var isCompatibleWithOverlayScrollers: Bool { true }
-        override func drawKnobSlot(in slotRect: NSRect, highlight flag: Bool) {}
     }
 }

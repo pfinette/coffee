@@ -1,8 +1,8 @@
-import DialCore
+import CoffeeCore
 import Foundation
 import Observation
 
-/// The log as the window sees it. It rereads the file when the `dial` command changes it.
+/// The log as the window sees it. It rereads the file when the `coffee` command changes it.
 @MainActor @Observable
 final class Model {
     static let shared = Model()
@@ -17,8 +17,8 @@ final class Model {
     private init() {
         reload()
 
-        // Dev aid: DIAL_OPEN=<name> opens that bag at launch, for screenshots.
-        if let q = ProcessInfo.processInfo.environment["DIAL_OPEN"], let i = try? bags.index(matching: q) { selection = bags[i].id }
+        // Dev aid: COFFEE_OPEN=<name> opens that bag at launch, for screenshots.
+        if let q = ProcessInfo.processInfo.environment["COFFEE_OPEN"], let i = try? bags.index(matching: q) { selection = bags[i].id }
         timer = Timer.scheduledTimer(withTimeInterval: 1.5, repeats: true) { _ in
             MainActor.assumeIsolated { Model.shared.reloadIfChanged() }
         }

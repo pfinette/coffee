@@ -54,7 +54,7 @@ public enum Suggest {
 
     static func trust(_ rating: Int?) -> Double { 0.5 + Double(rating ?? 3) / 10 }
 
-    /// Half the average gap between what Dial suggested and where bags ended up.
+    /// Half the average gap between what was suggested and where bags ended up.
     static func bias(_ log: [Bag]) -> Double {
         let misses = log.compactMap { b in b.grind.flatMap { g in b.suggested.map { g - $0 } } }
         return misses.isEmpty ? 0 : misses.reduce(0, +) / Double(misses.count) / 2
