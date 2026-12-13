@@ -1,0 +1,153 @@
+import Foundation
+
+/// One bag of coffee and how it pulls on Pascal's grinder.
+public struct Bag: Codable, Identifiable, Equatable, Sendable {
+    public var id: UUID
+    public var roaster: String
+    public var coffee: String
+    public var origin: String
+    public var process: Processing
+    public var roast: Roast
+    public var decaf: Bool
+    public var variety: String?
+
+    /// The roaster's tasting notes, such as "cherry cola, blood orange".
+    public var tasting: String?
+
+    /// The dialed-in setting. Nil until the bag has been dialed.
+    public var grind: Double?
+
+    /// What Dial suggested when the bag came in. Kept to learn from the miss.
+    public var suggested: Double?
+
+    /// 1 to 5.
+    public var rating: Int?
+    public var notes: String
+    public var onShelf: Bool
+    public var added: Date
+    public var url: String?
+
+    public init(id: UUID = UUID(), roaster: String, coffee: String, origin: String, process: Processing, roast: Roast = .light,
+                decaf: Bool = false, variety: String? = nil, tasting: String? = nil, grind: Double? = nil, suggested: Double? = nil,
+                rating: Int? = nil, notes: String = "", onShelf: Bool = false, added: Date = Date(), url: String? = nil) {
+        self.id = id
+        self.roaster = roaster
+        self.coffee = coffee
+        self.origin = origin
+        self.process = process
+        self.roast = roast
+        self.decaf = decaf
+        self.variety = variety
+        self.tasting = tasting
+        self.grind = grind
+        self.suggested = suggested
+        self.rating = rating
+        self.notes = notes
+        self.onShelf = onShelf
+        self.added = added
+        self.url = url
+    }
+
+    /// The name without a leading "Decaf" or origin: "Young Producers" for "Colombia Young Producers".
+    public var shortName: String {
+        var words = coffee.split(separator: " ").map(String.init)
+        for drop in ["decaf", origin.lowercased()] where words.count > 1 && words[0].lowercased() == drop { words.removeFirst() }
+        return words.joined(separator: " ")
+    }
+
+    /// "Perc · co-ferment · Colombia", with "decaf" when it is one.
+    public var facts: String {
+        ([roaster, process.label] + (decaf ? ["decaf"] : []) + [origin]).filter { !$0.isEmpty }.joined(separator: " · ")
+    }
+}
+
+public enum Processing: String, Codable, CaseIterable, Sendable {
+    case washed, honey, natural, anaerobic, coferment, unknown
+
+    public var label: String {
+        switch self {
+        case .coferment: "co-ferment"
+        case .unknown: ""
+        default: rawValue
+        }
+    }
+}
+
+public enum Roast: String, Codable, CaseIterable, Sendable {
+    case light, medium, dark
+
+    var step: Double {
+        switch self {
+        case .light: 0
+        case .medium: 1
+        case .dark: 2
+        }
+    }
+}
+
+/// Grind settings print with one decimal: 8.4, 5.0.
+public func formatGrind(_ g: Double) -> String { String(format: "%.1f", g) }
+
+// MARK: - Store
+
+/// The log is one JSON file, shared by the app and the `dial` command.
+/// Every change reads the file fresh, applies itself, and writes atomically,
+/// so neither side overwrites the other's edits.
+public enum Store {
+    public static var url: URL {
+        if let path = ProcessInfo.processInfo.environment["DIAL_DATA"] { return URL(fileURLWithPath: path) }
+        return FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".config/dial/coffees.json")
+    }
+
+    public static func load() throws -> [Bag] {
+        guard FileManager.default.fileExists(atPath: url.path) else { return [] }
+        return try decoder.decode([Bag].self, from: Data(contentsOf: url))
+    }
+
+    @discardableResult
+    public static func update<T>(_ change: (inout [Bag]) throws -> T) throws -> T {
+        var bags = try load()
+        let result = try change(&bags)
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try encoder.encode(bags).write(to: url, options: .atomic)
+        return result
+    }
+
+    public static func modified() -> Date? {
+        (try? FileManager.default.attributesOfItem(atPath: url.path))?[.modificationDate] as? Date
+    }
+
+    private static let encoder: JSONEncoder = {
+        let e = JSONEncoder()
+        e.outputFormatting = [.prettyPrinted, .sortedKeys]
+        e.dateEncodingStrategy = .iso8601
+        return e
+    }()
+
+    private static let decoder: JSONDecoder = {
+        let d = JSONDecoder()
+        d.dateDecodingStrategy = .iso8601
+        return d
+    }()
+}
+
+// MARK: - Finding a bag by name
+
+public struct DialError: Error, LocalizedError {
+    public let message: String
+    public init(_ message: String) { self.message = message }
+    public var errorDescription: String? { message }
+}
+
+extension Array where Element == Bag {
+    /// The one bag whose id starts with `query` or whose name contains it.
+    public func index(matching query: String) throws -> Int {
+        let q = query.lowercased()
+        if let i = firstIndex(where: { $0.id.uuidString.lowercased().hasPrefix(q) }), q.count >= 4 { return i }
+        let hits = indices.filter { "\(self[$0].roaster) \(self[$0].coffee)".lowercased().contains(q) }
+        if hits.count == 1 { return hits[0] }
+        if let exact = hits.first(where: { self[$0].coffee.lowercased() == q }) { return exact }
+        if hits.isEmpty { throw DialError("No bag matches \"\(query)\".") }
+        throw DialError("\"\(query)\" matches \(hits.count) bags: " + hits.map { self[$0].coffee }.joined(separator: ", "))
+    }
+}
