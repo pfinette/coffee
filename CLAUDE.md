@@ -8,7 +8,7 @@ A coffee log built around grinder settings. The bag on the shelf shows its setti
 - `Sources/DialCore/Suggest.swift`: the grind suggestion (nearest neighbors)
 - `Sources/DialCore/Reader.swift`: reads a product link or pasted text with Claude
 - `Sources/dial/main.swift`: the `dial` command
-- `Sources/DialApp/`: the window (hardware-ui device form, cream face, signal orange)
+- `Sources/DialApp/`: the window (hardware-ui quiet form after Dodo; orange marks only the shelf's settings)
 - `install.sh`: builds and installs `Dial.app` to `/Applications/Werkzeuge` and `dial` to `~/.local/bin`
 
 ## Data
@@ -38,4 +38,5 @@ security add-generic-password -s dial -a anthropic-api-key -w
 ## Dev
 
 - `swift build && DIAL_DATA=/tmp/x.json .build/debug/DialApp` runs against a scratch log.
-- `DIAL_THEME=light|dark` pins the theme for screenshots.
+- `DIAL_THEME=light|dark` pins the theme for screenshots. `DIAL_OPEN=<name>` opens a bag at launch.
+- `dial set <bag> --field value` corrects facts and tasting notes.

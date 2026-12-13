@@ -1,7 +1,7 @@
 import DialCore
 import SwiftUI
 
-/// Paste a link or a description, let Claude read it, see where the bag lands, add it.
+/// Paste a link or a description, let Claude read it, see the starting setting, add it to the shelf.
 struct NewBagPanel: View {
     @Environment(\.dismiss) private var dismiss
     @State private var input = ""
@@ -11,89 +11,76 @@ struct NewBagPanel: View {
     @FocusState private var focused: Bool
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Text("NEW BAG").font(.din(15)).tracking(3).foregroundStyle(Theme.ink)
-                Spacer()
-                LCD(text: lcd, color: failure == nil ? Theme.screenText : Theme.error)
-                    .help(failure ?? "")
-            }
+        VStack(alignment: .leading, spacing: 16) {
+            Text("New bag").sans(26).foregroundStyle(Theme.ink)
             if let bag { result(bag) } else { paste }
-            HStack(spacing: 12) {
-                Text(bag == nil ? "CLAUDE READS THE PAGE" : "ADDS IT TO THE SHELF").printed()
+            if let failure {
+                Text(failure).sans(13).foregroundStyle(Theme.ink).fixedSize(horizontal: false, vertical: true)
+            }
+            HStack(spacing: 8) {
                 Spacer()
-                HardwareKey(legend: "CANCEL") { dismiss() }.keyboardShortcut(.cancelAction)
-                if bag == nil {
-                    HardwareKey(legend: "READ", lit: true, enabled: !reading && !input.isBlank, action: read)
-                        .keyboardShortcut(.defaultAction)
-                } else {
-                    HardwareKey(legend: "ADD", lit: true) {
-                        Model.shared.add(bag!)
+                Key(title: "Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
+                if let bag {
+                    Key(title: "Add to the shelf") {
+                        Model.shared.add(bag)
                         dismiss()
                     }
                     .keyboardShortcut(.defaultAction)
+                } else {
+                    Key(title: reading ? "Reading…" : "Read", enabled: !reading && !input.isBlank, action: read)
+                        .keyboardShortcut(.defaultAction)
                 }
             }
         }
-        .padding(16)
-        .frame(width: 560)
-        .background(Theme.face)
+        .padding(28)
+        .frame(width: 580)
+        .background(Theme.body)
         .onAppear { focused = true }
     }
 
-    private var lcd: String {
-        if reading { return "READING…" }
-        if failure != nil { return "COULDN'T READ" }
-        return bag == nil ? "READY" : "READ"
-    }
-
     private var paste: some View {
-        ZStack(alignment: .topLeading) {
-            TextEditor(text: $input)
-                .font(.mono(12)).foregroundStyle(Theme.screenText)
-                .scrollContentBackground(.hidden)
-                .focused($focused)
-                .padding(8)
-            if input.isEmpty {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("PASTE A LINK OR THE BAG'S DESCRIPTION").font(.mono(12)).tracking(1).foregroundStyle(Theme.screenText)
-                    Text("Claude pulls out the process, origin and roast.\nDial starts you from the bags most like it.")
-                        .font(.mono(11)).foregroundStyle(Theme.screenDim)
+        VStack(alignment: .leading, spacing: 8) {
+            ZStack(alignment: .topLeading) {
+                TextEditor(text: $input)
+                    .font(Theme.font(15))
+                    .foregroundStyle(Theme.ink)
+                    .lineSpacing(4)
+                    .scrollContentBackground(.hidden)
+                    .focused($focused)
+                    .padding(8)
+                if input.isEmpty {
+                    Text("Paste a link to the bag, or its description").sans(15).foregroundStyle(Theme.soft)
+                        .padding(.horizontal, 13).padding(.top, 8)
+                        .allowsHitTesting(false)
                 }
-                .padding(13)
-                .allowsHitTesting(false)
             }
-            if let failure {
-                Text(failure).font(.mono(11)).foregroundStyle(Theme.error).lineLimit(3)
-                    .padding(13)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
-                    .allowsHitTesting(false)
-            }
+            .frame(height: 130)
+            .background(RoundedRectangle(cornerRadius: 8).fill(Theme.key))
+            .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Theme.edge))
+            Text("Claude reads the process, origin and roast. Dial starts you from the bags most like it.")
+                .sans(13).foregroundStyle(Theme.soft)
         }
-        .environment(\.colorScheme, .dark)
-        .frame(height: 140)
-        .screen()
     }
 
     private func result(_ bag: Bag) -> some View {
         let s = Model.shared.suggestion(for: bag)
-        return HStack(alignment: .top, spacing: 16) {
-            VStack(alignment: .leading, spacing: 5) {
-                Text(bag.coffee).font(.mono(15)).foregroundStyle(Theme.screenText).lineLimit(2)
-                Text(bag.facts + (bag.variety.map { " · \($0)" } ?? "")).font(.mono(11)).foregroundStyle(Theme.screenDim)
-                if let t = bag.tasting { Text(t).font(.mono(11)).foregroundStyle(Theme.screenDim).lineLimit(2) }
-                if let s { Text(s.reason + ".").font(.mono(11)).foregroundStyle(Theme.screenDim).lineLimit(3).padding(.top, 4) }
+        return HStack(alignment: .top, spacing: 24) {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(bag.coffee).sans(22).foregroundStyle(Theme.ink).lineLimit(2)
+                Text(bag.facts + (bag.variety.map { " · \($0)" } ?? "")).sans(13).foregroundStyle(Theme.soft)
+                if let t = bag.tasting { Text(t).sans(13).foregroundStyle(Theme.soft).lineLimit(2) }
+                if let s {
+                    Text("\(s.confidence == .low ? "A guess. " : "")\(s.reason).").sans(13)
+                        .foregroundStyle(Theme.soft).lineLimit(3).fixedSize(horizontal: false, vertical: true)
+                }
             }
-            Spacer(minLength: 8)
+            Spacer(minLength: 0)
             VStack(alignment: .trailing, spacing: 2) {
-                Text(s.map { formatGrind($0.grind) } ?? "–").font(.mono(40)).foregroundStyle(Theme.accent)
-                Text(s.map { $0.confidence == .low ? "A GUESS" : "START HERE" } ?? "NO MATCHES")
-                    .font(.mono(10)).tracking(1.5).foregroundStyle(s?.confidence == .low ? Theme.screenText : Theme.screenDim)
+                Text(s.map { formatGrind($0.grind) } ?? "–").sans(44).foregroundStyle(Theme.now)
+                Text(s == nil ? "No bags to compare" : "Suggested").sans(12).foregroundStyle(Theme.soft)
             }
         }
-        .padding(14)
-        .frame(maxWidth: .infinity, minHeight: 140, alignment: .topLeading)
-        .screen()
+        .frame(minHeight: 130, alignment: .top)
     }
 
     private func read() {

@@ -16,7 +16,9 @@ final class Model {
 
     private init() {
         reload()
-        selection = bags.first(where: \.onShelf)?.id ?? bags.first?.id
+
+        // Dev aid: DIAL_OPEN=<name> opens that bag at launch, for screenshots.
+        if let q = ProcessInfo.processInfo.environment["DIAL_OPEN"], let i = try? bags.index(matching: q) { selection = bags[i].id }
         timer = Timer.scheduledTimer(withTimeInterval: 1.5, repeats: true) { _ in
             MainActor.assumeIsolated { Model.shared.reloadIfChanged() }
         }
@@ -29,13 +31,6 @@ final class Model {
 
     /// The setting shown for a bag: dialed if it has one, else the suggestion.
     func setting(for bag: Bag) -> Double? { bag.grind ?? suggestion(for: bag)?.grind }
-
-    /// Whole numbers around every setting in the log, for the strip and the knob.
-    var scale: ClosedRange<Double> {
-        let all = bags.compactMap(setting(for:))
-        guard let lo = all.min(), let hi = all.max() else { return 4...12 }
-        return (lo.rounded(.down) - 1)...(hi.rounded(.up) + 1)
-    }
 
     func sorted(_ by: Int) -> [Bag] {
         let rest = bags.filter { !$0.onShelf }
@@ -64,7 +59,7 @@ final class Model {
 
     func delete(_ id: UUID) {
         perform { $0.removeAll { $0.id == id } }
-        if selection == id { selection = shelf.first?.id ?? bags.first?.id }
+        if selection == id { selection = nil }
     }
 
     private func perform(_ edit: (inout [Bag]) -> Void) {
@@ -72,7 +67,7 @@ final class Model {
             try Store.update(edit)
             reload()
         } catch {
-            failure = "COULDN'T SAVE"
+            failure = "Couldn't save the log"
         }
     }
 
@@ -82,7 +77,7 @@ final class Model {
             seen = Store.modified()
             failure = nil
         } catch {
-            failure = "COULDN'T READ LOG"
+            failure = "Couldn't read the log"
         }
     }
 

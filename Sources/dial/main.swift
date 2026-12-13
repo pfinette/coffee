@@ -11,6 +11,8 @@ dial: a coffee log built around grinder settings.
   dial grind <bag> <setting>     record the dialed-in setting
   dial rate <bag> <1-5> [notes]  rate it, optionally with a comment
   dial note <bag> <text>         replace the comment
+  dial set <bag> [--coffee C] [--roaster R] [--origin O] [--process P] [--roast R] [--variety V]
+           [--tasting T] [--url U] [--decaf yes|no]   correct a bag's facts
   dial shelf <bag> [--off]       put a bag on the shelf or take it off
   dial rm <bag>                  delete a bag
   dial path                      print the data file's path
@@ -171,6 +173,28 @@ func main() async throws {
             let i = try bags.index(matching: p[0]); bags[i].notes = p.dropFirst().joined(separator: " "); return bags[i].coffee
         }
         print("\(name): noted")
+
+    case "set":
+        guard p.count == 1, !args.options.isEmpty else { throw DialError("Usage: dial set <bag> --field value") }
+        let o = args.options
+        let known: Set<String> = ["coffee", "roaster", "origin", "process", "roast", "variety", "tasting", "url", "decaf"]
+        if let bad = o.keys.first(where: { !known.contains($0) }) { throw DialError("Unknown field --\(bad).") }
+        let process = try o["process"].map { v in try Processing(rawValue: v) ?? { throw DialError("Unknown process \"\(v)\".") }() }
+        let roast = try o["roast"].map { v in try Roast(rawValue: v) ?? { throw DialError("Roast is light, medium or dark.") }() }
+        let name = try Store.update { bags in
+            let i = try bags.index(matching: p[0])
+            if let v = o["coffee"] { bags[i].coffee = v }
+            if let v = o["roaster"] { bags[i].roaster = v }
+            if let v = o["origin"] { bags[i].origin = v }
+            if let v = process { bags[i].process = v }
+            if let v = roast { bags[i].roast = v }
+            if let v = o["variety"] { bags[i].variety = v.isEmpty ? nil : v }
+            if let v = o["tasting"] { bags[i].tasting = v.isEmpty ? nil : v }
+            if let v = o["url"] { bags[i].url = v.isEmpty ? nil : v }
+            if let v = o["decaf"] { bags[i].decaf = ["yes", "true", "1"].contains(v.lowercased()) }
+            return bags[i].coffee
+        }
+        print("\(name): updated")
 
     case "shelf":
         guard p.count == 1 else { throw DialError("Usage: dial shelf <bag> [--off]") }
