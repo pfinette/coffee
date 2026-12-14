@@ -1,5 +1,7 @@
 # Coffee
 
+> I built Coffee for my own use. It has no releases, no support and no roadmap. Fork it freely.
+
 ![Coffee with one bag opened for editing](assets/screenshot.png)
 
 Coffee is a small macOS log for espresso beans, built around the one number worth remembering: where you set the grinder. The bags you're drinking sit at the top with their setting in large orange type. Every bag you've had sits below with its tasting notes, your rating and the setting you landed on.
