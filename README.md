@@ -12,7 +12,7 @@ When a new bag arrives, paste a link to it. Claude reads the roaster's page for 
 
 - **The shelf.** Bags you're drinking now sit at the top. Their grind setting is the largest thing in the window.
 - **Earlier bags.** Everything else sits below, one per row, sorted by grind, rating or newest.
-- **Edit in place.** Click a bag to open it. The setting becomes a field, ↑ and ↓ step it by 0.1, the dots take a click to rate, and a notes line holds your comment. Esc closes it.
+- **Edit in place.** Click a bag to open it. The setting becomes a field, ↑ and ↓ step it by 0.1, Pass, Again and Standout take a click to rate, a pass can say why (flat, wild, sour, muddy), and a notes line holds your comment. Esc closes it.
 - **New bag (⌘N).** Paste a link or the bag's description. Claude pulls out the facts, and Coffee shows a starting grind with a one-line reason, such as "Start near here. Like Franky Hoyos Adv Natural (8.3), Andres Cardona Purple Honey (8.4)." When nothing in the log is close, it says the number is a guess.
 - **It learns from misses.** Each bag keeps the setting Coffee suggested. Half the average gap between suggestions and the settings you dialed in shifts later suggestions.
 - **A command line too.** The `coffee` command reads and writes the same file, so scripts and AI assistants can log a bag or read the whole log.
@@ -44,7 +44,9 @@ coffee [list] [--json]           every bag, shelf first; --json adds suggestions
 coffee new <link|text> [--dry]   Claude reads the bag, a starting grind is suggested
 coffee add --coffee C --origin O --process P [...]
 coffee grind <bag> <setting>     record the dialed-in setting
-coffee rate <bag> <1-5> [notes]  rate it, optionally with a comment
+coffee rate <bag> <verdict> [reasons] [notes]
+                                 rate it: pass, again or standout. A pass can add
+                                 flat, wild, sour or muddy before the comment.
 coffee note <bag> <text>         replace the comment
 coffee set <bag> --field value   correct a bag's facts or tasting notes
 coffee shelf <bag> [--off]       put a bag on the shelf or take it off

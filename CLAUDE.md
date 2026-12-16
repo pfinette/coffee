@@ -16,11 +16,12 @@ A coffee log built around grinder settings. The bag on the shelf shows its setti
 - One JSON file at `~/.config/coffee/coffees.json`. `COFFEE_DATA` points elsewhere, for tests and screenshots.
 - Every change rereads the file, applies itself and writes atomically, so the app and the command never overwrite each other. The app rereads the file when it changes.
 - Read the log with `coffee list --json`. Bags not yet dialed carry a `suggestion`.
+- `verdict` is pass, again or standout. A pass may carry `reasons`: flat, wild (too little or too much character), sour, muddy (too sharp or too heavy).
 
 ## Suggestion
 
 - Distance between two bags adds up process (on a line from washed to co-ferment), origin (same country, then same region), decaf, roast and roaster.
-- The three nearest dialed bags vote, weighted by closeness and rating. A low rating often means the bag was never dialed right.
+- The three nearest dialed bags vote, weighted by closeness and verdict. A pass often means the bag was never dialed right.
 - Each new bag stores what was suggested. Half the average miss shifts later suggestions.
 - Confidence is low when the nearest bag is far off or the three disagree by more than a step.
 

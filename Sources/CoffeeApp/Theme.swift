@@ -1,4 +1,5 @@
 import AppKit
+import CoffeeCore
 import SwiftUI
 
 // hardware-ui quiet form, after Dodo: one typeface, warm greys, space instead of lines.
@@ -8,7 +9,7 @@ enum Theme {
     static let body = dyn(0xF3F3F1, 0x2E2E2C)
     static let ink = dyn(0x222220, 0xDEDDD7)
     static let soft = dyn(0x62625E, 0xA6A59E)
-    /// Empty rating dots.
+    /// A pass's dash and the dot between verdict and reasons.
     static let mark = dyn(0xB4B4AE, 0x7E7D77)
     /// The band for earlier bags, one step darker than the body.
     static let side = dyn(0xEBEBE7, 0x272725)
@@ -94,30 +95,63 @@ struct Action: View {
     }
 }
 
-/// Five dots for a 1 to 5 rating. When `rate` is set, a click sets the rating and a click on the current one clears it.
-struct RatingDots: View {
-    let rating: Int?
-    var size: CGFloat = 6
-    var rate: ((Int?) -> Void)?
+/// A bag's verdict as one grey mark: a dash for a pass, a dot for again, a star for a standout.
+struct VerdictMark: View {
+    let bag: Bag
 
     var body: some View {
-        // Clickable dots get a larger target without spreading apart.
-        let pad: CGFloat = rate == nil ? 0 : 4
-        HStack(spacing: size * 0.7 - pad * 2) {
-            ForEach(1...5, id: \.self) { i in
-                let lit = i <= (rating ?? 0)
-                Circle().fill(lit ? Theme.ink : Theme.mark).frame(width: size, height: size)
-                    .padding(pad)
-                    .contentShape(Rectangle())
-                    .onTapGesture { rate?(rating == i ? nil : i) }
+        Group {
+            switch bag.verdict {
+            case .pass: Image(systemName: "minus").foregroundStyle(Theme.mark)
+            case .again: Image(systemName: "circle.fill").font(.system(size: 6)).foregroundStyle(Theme.soft)
+            case .standout: Image(systemName: "star.fill").foregroundStyle(Theme.ink)
+            case nil: Color.clear
             }
         }
-        .accessibilityElement()
-        .accessibilityLabel(rating.map { "Rated \($0) of 5" } ?? "Not rated")
-        .accessibilityAdjustableAction { dir in
-            guard let rate else { return }
-            let r = rating ?? 0
-            rate(dir == .increment ? min(r + 1, 5) : r > 1 ? r - 1 : nil)
+        .font(.system(size: 10, weight: .semibold))
+        .frame(width: 14)
+        .accessibilityLabel(bag.verdictText ?? "Not rated")
+    }
+}
+
+/// Pass, Again and Standout as quiet words. A pass adds its reasons. A click on a chosen word clears it.
+struct VerdictPicker: View {
+    let bag: Bag
+
+    var body: some View {
+        HStack(spacing: 14) {
+            ForEach(Verdict.allCases, id: \.self) { v in
+                Choice(title: v.label, chosen: bag.verdict == v) {
+                    Model.shared.change(bag.id) { $0.rate($0.verdict == v ? nil : v) }
+                }
+            }
+            if bag.verdict == .pass {
+                Text("·").sans(13).foregroundStyle(Theme.mark)
+                ForEach(Reason.allCases, id: \.self) { r in
+                    Choice(title: r.label, chosen: bag.reasons?.contains(r) == true) {
+                        Model.shared.change(bag.id) { $0.toggle(r) }
+                    }
+                }
+            }
         }
+    }
+}
+
+/// A quiet word that stays ink and bold while chosen.
+struct Choice: View {
+    let title: String
+    let chosen: Bool
+    let action: () -> Void
+    @State private var hover = false
+
+    var body: some View {
+        Button(action: action) {
+            Text(title).sans(13, bold: chosen).foregroundStyle(chosen || hover ? Theme.ink : Theme.soft)
+                .fixedSize().contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .focusEffectDisabled()
+        .onHover { hover = $0 }
+        .accessibilityAddTraits(chosen ? .isSelected : [])
     }
 }

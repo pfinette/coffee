@@ -7,9 +7,11 @@ coffee: a log built around grinder settings.
   coffee [list] [--json]           every bag, shelf first; --json adds suggestions
   coffee new <link|text> [--dry]   Claude reads the bag, a starting grind is suggested, the bag goes on the shelf
   coffee add --coffee C --origin O --process P [--roaster R] [--roast light|medium|dark] [--decaf]
-           [--variety V] [--tasting T] [--grind G] [--rating N] [--notes T] [--shelf] [--dry]
+           [--variety V] [--tasting T] [--grind G] [--verdict V] [--notes T] [--shelf] [--dry]
   coffee grind <bag> <setting>     record the dialed-in setting
-  coffee rate <bag> <1-5> [notes]  rate it, optionally with a comment
+  coffee rate <bag> <verdict> [reasons] [notes]
+                                   rate it: pass, again or standout. A pass can add
+                                   flat, wild, sour or muddy before the comment.
   coffee note <bag> <text>         replace the comment
   coffee set <bag> [--coffee C] [--roaster R] [--origin O] [--process P] [--roast R] [--variety V]
            [--tasting T] [--url U] [--decaf yes|no]   correct a bag's facts
@@ -50,14 +52,9 @@ func number(_ s: String) throws -> Double {
     return g
 }
 
-func rating(_ s: String) throws -> Int {
-    guard let r = Int(s), (1...5).contains(r) else { throw CoffeeError("A rating runs from 1 to 5.") }
-    return r
-}
-
-func dots(_ r: Int?) -> String {
-    guard let r else { return "     " }
-    return String(repeating: "●", count: r) + String(repeating: "·", count: 5 - r)
+func verdict(_ s: String) throws -> Verdict {
+    guard let v = Verdict(rawValue: s.lowercased()) else { throw CoffeeError("A verdict is pass, again or standout.") }
+    return v
 }
 
 func line(_ b: Bag, _ log: [Bag]) -> String {
@@ -66,7 +63,7 @@ func line(_ b: Bag, _ log: [Bag]) -> String {
         g = formatGrind(s.grind) + "?"
     } else { g = "  - " }
     let name = b.coffee.padding(toLength: 40, withPad: " ", startingAt: 0)
-    return "\(dots(b.rating))  \(g.leftPadded(5))  \(name)  \(b.facts)"
+    return "\((b.verdict?.rawValue ?? "").padding(toLength: 8, withPad: " ", startingAt: 0))  \(g.leftPadded(5))  \(name)  \(b.facts)"
 }
 
 extension String {
@@ -146,7 +143,7 @@ func main() async throws {
         guard let roast = Roast(rawValue: o["roast"] ?? "light") else { throw CoffeeError("Roast is light, medium or dark.") }
         let bag = Bag(roaster: o["roaster"] ?? "", coffee: try args.required("coffee"), origin: try args.required("origin"),
                       process: process, roast: roast, decaf: args.flags.contains("decaf"), variety: o["variety"],
-                      tasting: o["tasting"], grind: try o["grind"].map(number), rating: try o["rating"].map(rating),
+                      tasting: o["tasting"], grind: try o["grind"].map(number), verdict: try o["verdict"].map(verdict),
                       notes: o["notes"] ?? "", onShelf: args.flags.contains("shelf"))
         try store(bag, dry: args.flags.contains("dry"), asJSON: args.flags.contains("json"))
 
@@ -157,16 +154,23 @@ func main() async throws {
         print("\(name): \(formatGrind(g))")
 
     case "rate":
-        guard p.count >= 2 else { throw CoffeeError("Usage: coffee rate <bag> <1-5> [notes]") }
-        let r = try rating(p[1])
-        let notes = p.dropFirst(2).joined(separator: " ")
-        let name = try Store.update { bags in
+        guard p.count >= 2 else { throw CoffeeError("Usage: coffee rate <bag> <verdict> [reasons] [notes]") }
+        let v = try verdict(p[1])
+
+        // Reason words come first. The rest is the comment.
+        let rest = p.dropFirst(2)
+        let reasons = rest.prefix { Reason(rawValue: $0.lowercased()) != nil }.compactMap { Reason(rawValue: $0.lowercased()) }
+        if !reasons.isEmpty, v != .pass { throw CoffeeError("Only a pass takes reasons.") }
+        let notes = rest.dropFirst(reasons.count).joined(separator: " ")
+        let (name, text) = try Store.update { bags in
             let i = try bags.index(matching: p[0])
-            bags[i].rating = r
+            bags[i].rate(v)
+            bags[i].reasons = nil
+            Set(reasons).forEach { bags[i].toggle($0) }
             if !notes.isEmpty { bags[i].notes = notes }
-            return bags[i].coffee
+            return (bags[i].coffee, bags[i].verdictText ?? "")
         }
-        print("\(name): \(dots(r))")
+        print("\(name): \(text)")
 
     case "note":
         guard p.count >= 2 else { throw CoffeeError("Usage: coffee note <bag> <text>") }

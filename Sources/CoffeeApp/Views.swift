@@ -147,8 +147,7 @@ struct ShelfBag: View {
             }
             if open {
                 HStack(spacing: 20) {
-                    RatingDots(rating: bag.rating, size: 7) { r in model.change(bag.id) { $0.rating = r } }
-                        .padding(.leading, -4)
+                    VerdictPicker(bag: bag)
                     NotesField(bag: bag)
                     Actions(bag: bag)
                 }
@@ -171,8 +170,8 @@ struct ShelfBag: View {
 
 // MARK: - Earlier bags
 
-/// One row per bag. Opened, the row itself becomes the editor: the dots take a click,
-/// the setting becomes a field, and the facts and notes open underneath.
+/// One row per bag. Opened, the row itself becomes the editor: the setting becomes a field,
+/// and the facts, verdict and notes open underneath.
 struct LogBag: View {
     let bag: Bag
     private var model = Model.shared
@@ -189,9 +188,8 @@ struct LogBag: View {
                 Text(bag.tasting ?? bag.facts).sans(13).foregroundStyle(Theme.soft).lineLimit(open ? 3 : 1)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.top, 9)
-                RatingDots(rating: bag.rating, rate: open ? { r in model.change(bag.id) { $0.rating = r } } : nil)
+                VerdictMark(bag: bag)
                     .frame(height: 34)
-                    .padding(.horizontal, open ? -4 : 0)
                 Group {
                     if open {
                         GrindField(bag: bag, size: 15, color: Theme.ink, width: 40, trailing: true)
@@ -213,6 +211,7 @@ struct LogBag: View {
                         Spacer(minLength: 16)
                         Actions(bag: bag)
                     }
+                    VerdictPicker(bag: bag).padding(.vertical, 4)
                     NotesField(bag: bag)
                 }
                 .padding(.top, 2)
@@ -363,7 +362,7 @@ struct BagMenu: View {
 @MainActor func confirmDelete(_ bag: Bag) {
     let alert = NSAlert()
     alert.messageText = "Delete \(bag.coffee)?"
-    alert.informativeText = "Its grind setting, rating and notes go with it."
+    alert.informativeText = "Its grind setting, verdict and notes go with it."
     alert.addButton(withTitle: "Delete")
     alert.addButton(withTitle: "Cancel")
     if alert.runModal() == .alertFirstButtonReturn { Model.shared.delete(bag.id) }

@@ -20,8 +20,11 @@ public struct Bag: Codable, Identifiable, Equatable, Sendable {
     /// What was suggested when the bag came in. Kept to learn from the miss.
     public var suggested: Double?
 
-    /// 1 to 5.
-    public var rating: Int?
+    /// Whether Pascal would buy it again. Nil until rated.
+    public var verdict: Verdict?
+
+    /// Why a bag was a pass. Nil unless it was.
+    public var reasons: [Reason]?
     public var notes: String
     public var onShelf: Bool
     public var added: Date
@@ -29,7 +32,7 @@ public struct Bag: Codable, Identifiable, Equatable, Sendable {
 
     public init(id: UUID = UUID(), roaster: String, coffee: String, origin: String, process: Processing, roast: Roast = .light,
                 decaf: Bool = false, variety: String? = nil, tasting: String? = nil, grind: Double? = nil, suggested: Double? = nil,
-                rating: Int? = nil, notes: String = "", onShelf: Bool = false, added: Date = Date(), url: String? = nil) {
+                verdict: Verdict? = nil, reasons: [Reason]? = nil, notes: String = "", onShelf: Bool = false, added: Date = Date(), url: String? = nil) {
         self.id = id
         self.roaster = roaster
         self.coffee = coffee
@@ -41,11 +44,30 @@ public struct Bag: Codable, Identifiable, Equatable, Sendable {
         self.tasting = tasting
         self.grind = grind
         self.suggested = suggested
-        self.rating = rating
+        self.verdict = verdict
+        self.reasons = reasons
         self.notes = notes
         self.onShelf = onShelf
         self.added = added
         self.url = url
+    }
+
+    /// Sets the verdict. Reasons stay only on a pass.
+    public mutating func rate(_ v: Verdict?) {
+        verdict = v
+        if v != .pass { reasons = nil }
+    }
+
+    /// Adds or removes a reason, keeping them in their listed order.
+    public mutating func toggle(_ r: Reason) {
+        let now = Set(reasons ?? []).symmetricDifference([r])
+        let kept = Reason.allCases.filter(now.contains)
+        reasons = kept.isEmpty ? nil : kept
+    }
+
+    /// "Pass · flat, muddy", "Again", or nil.
+    public var verdictText: String? {
+        verdict.map { v in v.label + (reasons.map { " · " + $0.map(\.rawValue).joined(separator: ", ") } ?? "") }
     }
 
     /// The name without a leading "Decaf" or origin: "Young Producers" for "Colombia Young Producers".
@@ -59,6 +81,23 @@ public struct Bag: Codable, Identifiable, Equatable, Sendable {
     public var facts: String {
         ([roaster, process.label] + (decaf ? ["decaf"] : []) + [origin]).filter { !$0.isEmpty }.joined(separator: " · ")
     }
+}
+
+/// Pass, buy it again, or a standout. Ordered worst to best.
+public enum Verdict: String, Codable, CaseIterable, Sendable, Comparable {
+    case pass, again, standout
+
+    public var label: String { rawValue.capitalized }
+    public var rank: Int { Verdict.allCases.firstIndex(of: self)! }
+    public static func < (a: Verdict, b: Verdict) -> Bool { a.rank < b.rank }
+}
+
+/// Why a bag was a pass. Flat and wild are too little and too much character.
+/// Sour and muddy are too sharp and too heavy.
+public enum Reason: String, Codable, CaseIterable, Sendable {
+    case flat, wild, sour, muddy
+
+    public var label: String { rawValue.capitalized }
 }
 
 public enum Processing: String, Codable, CaseIterable, Sendable {

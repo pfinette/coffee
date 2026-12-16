@@ -16,7 +16,7 @@ public struct Suggestion: Equatable, Sendable {
 
 public enum Suggest {
     /// Nearest neighbors by process, origin, roast, decaf and roaster.
-    /// Closer bags and better-rated bags count more, since a low score often
+    /// Closer bags and better-rated bags count more, since a pass often
     /// means the bag was never dialed right. Past misses shift the result.
     public static func grind(for bag: Bag, from log: [Bag]) -> Suggestion? {
         let dialed = log.filter { $0.grind != nil && $0.id != bag.id }
@@ -24,7 +24,7 @@ public enum Suggest {
 
         let near = dialed.map { (bag: $0, d: distance(bag, $0)) }.sorted { $0.d < $1.d }.prefix(3)
         let grinds: [Double] = near.map { $0.bag.grind! }
-        let weights: [Double] = near.map { 1 / ($0.d + 0.5) * trust($0.bag.rating) }
+        let weights: [Double] = near.map { 1 / ($0.d + 0.5) * trust($0.bag.verdict) }
         let total = weights.reduce(0, +)
         let mean = zip(grinds, weights).map { $0 * $1 }.reduce(0, +) / total
         let spread = (zip(grinds, weights).map { pow($0 - mean, 2) * $1 }.reduce(0, +) / total).squareRoot()
@@ -52,7 +52,14 @@ public enum Suggest {
         return min(Double(abs(i - j)) * 0.7, 2)
     }
 
-    static func trust(_ rating: Int?) -> Double { 0.5 + Double(rating ?? 3) / 10 }
+    static func trust(_ v: Verdict?) -> Double {
+        switch v {
+        case .pass: 0.7
+        case .again: 0.9
+        case .standout: 1.0
+        case nil: 0.8
+        }
+    }
 
     /// Half the average gap between what was suggested and where bags ended up.
     static func bias(_ log: [Bag]) -> Double {

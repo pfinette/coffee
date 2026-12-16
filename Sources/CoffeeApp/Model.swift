@@ -35,7 +35,7 @@ final class Model {
     func sorted(_ by: Int) -> [Bag] {
         let rest = bags.filter { !$0.onShelf }
         switch by {
-        case 1: return rest.sorted { ($0.rating ?? 0, $1.coffee) > ($1.rating ?? 0, $0.coffee) }
+        case 1: return rest.sorted { ($0.verdict?.rank ?? -1, $1.coffee) > ($1.verdict?.rank ?? -1, $0.coffee) }
         case 2: return rest.sorted { $0.added > $1.added }
         default: return rest.sorted { (setting(for: $0) ?? 0) < (setting(for: $1) ?? 0) }
         }
