@@ -2,24 +2,24 @@
 
 > I built Coffee for my own use. It has no releases, no support and no roadmap. Fork it freely.
 
-![Coffee with one bag opened for editing](assets/screenshot.png)
+![Coffee with one bag opened to rate it](assets/screenshot.png)
 
-Coffee is a small macOS log for espresso beans, built around the one number worth remembering: where you set the grinder. The bags you're drinking sit at the top with their setting in large orange type. Every bag you've had sits below with its tasting notes, your rating and the setting you landed on.
+Coffee is a small macOS log for espresso beans, built around the one number worth remembering: where you set the grinder. The bags you're drinking sit at the top with their setting in large orange type. Every bag you've had sits below with its tasting notes, your verdict and the setting you landed on.
 
 When a new bag arrives, paste a link to it. Claude reads the roaster's page for the process, origin, roast and tasting notes, and Coffee suggests a starting grind from the bags in your log that are most like it.
 
 ## How it works
 
 - **The shelf.** Bags you're drinking now sit at the top. Their grind setting is the largest thing in the window.
-- **Earlier bags.** Everything else sits below, one per row, sorted by grind, rating or newest.
-- **Edit in place.** Click a bag to open it. The setting becomes a field, ↑ and ↓ step it by 0.1, Pass, Again and Standout take a click to rate, a pass can say why (flat, wild, sour, muddy), and a notes line holds your comment. Esc closes it.
-- **New bag (⌘N).** Paste a link or the bag's description. Claude pulls out the facts, and Coffee shows a starting grind with a one-line reason, such as "Start near here. Like Franky Hoyos Adv Natural (8.3), Andres Cardona Purple Honey (8.4)." When nothing in the log is close, it says the number is a guess.
+- **Earlier bags.** Everything else sits below, one per row, sorted by grind, rating or newest. A star marks a Standout, a dot marks Again and a dash marks Pass.
+- **Edit in place.** Click a bag to open it. The setting becomes a field, Return saves it, ↑ and ↓ step it by 0.1, Pass, Again and Standout take a click to rate, a pass can say why (flat, wild, sour, muddy), and a notes line holds your comment. Esc closes it.
+- **New bag (⌘N).** Paste a link or the bag's description. Claude pulls out the facts, and Coffee shows a starting grind with a one-line reason, such as "Start near here. Like Peru Cajamarca (8.5), Guatemala Antigua (8.4)." When nothing in the log is close, it says the number is a guess.
 - **It learns from misses.** Each bag keeps the setting Coffee suggested. Half the average gap between suggestions and the settings you dialed in shifts later suggestions.
 - **A command line too.** The `coffee` command reads and writes the same file, so scripts and AI assistants can log a bag or read the whole log.
 
 ## How the suggestion works
 
-Claude only reads. The grind comes from your own log. Coffee takes the three closest bags you've dialed in, weighted by how alike they are and how well you rated them. Closeness counts the process (washed, honey, natural, anaerobic, co-ferment), the origin, decaf, roast level and roaster. Freshness and the weather still move the dial, so treat the number as a place to start.
+Claude only reads. The grind comes from your own log. Coffee takes the three closest bags you've dialed in, weighted by how alike they are and by your verdict. A pass counts least, because a pass often means the bag was never dialed right. Closeness counts the process (washed, honey, natural, anaerobic, co-ferment), the origin, decaf, roast level and roaster. Freshness and the weather still move the dial, so treat the number as a place to start.
 
 ## Install
 
@@ -41,7 +41,8 @@ Without a key, everything else works and New bag says the key is missing. `ANTHR
 
 ```
 coffee [list] [--json]           every bag, shelf first; --json adds suggestions
-coffee new <link|text> [--dry]   Claude reads the bag, a starting grind is suggested
+coffee new <link|text> [--dry]   Claude reads the bag, a starting grind is suggested,
+                                 the bag goes on the shelf
 coffee add --coffee C --origin O --process P [...]
 coffee grind <bag> <setting>     record the dialed-in setting
 coffee rate <bag> <verdict> [reasons] [notes]
@@ -51,6 +52,7 @@ coffee note <bag> <text>         replace the comment
 coffee set <bag> --field value   correct a bag's facts or tasting notes
 coffee shelf <bag> [--off]       put a bag on the shelf or take it off
 coffee rm <bag>                  delete a bag
+coffee path                      print the data file's path
 ```
 
 `<bag>` is any unique part of the name. `coffee help` lists every option.
