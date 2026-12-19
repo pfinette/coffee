@@ -23,16 +23,16 @@ public enum Suggest {
         guard !dialed.isEmpty else { return nil }
 
         let near = dialed.map { (bag: $0, d: distance(bag, $0)) }.sorted { $0.d < $1.d }.prefix(3)
-        let grinds: [Double] = near.map { $0.bag.grind! }
+        let clicks: [Double] = near.map { Double(Dial.clicks($0.bag.grind!) ?? 0) }
         let weights: [Double] = near.map { 1 / ($0.d + 0.5) * trust($0.bag.verdict) }
         let total = weights.reduce(0, +)
-        let mean = zip(grinds, weights).map { $0 * $1 }.reduce(0, +) / total
-        let spread = (zip(grinds, weights).map { pow($0 - mean, 2) * $1 }.reduce(0, +) / total).squareRoot()
+        let mean = zip(clicks, weights).map { $0 * $1 }.reduce(0, +) / total
+        let spread = (zip(clicks, weights).map { pow($0 - mean, 2) * $1 }.reduce(0, +) / total).squareRoot()
 
-        let g = ((mean + bias(log)) * 10).rounded() / 10
+        let g = Dial.setting(nearest: mean + bias(log))
         let closest: Double = near.first!.d
         let confidence: Suggestion.Confidence =
-            closest > 1.5 || spread > 1.0 ? .low : closest <= 0.5 && spread <= 0.5 ? .high : .medium
+            closest > 1.5 || spread > 5 ? .low : closest <= 0.5 && spread <= 2.5 ? .high : .medium
         return Suggestion(grind: g, confidence: confidence, neighbors: near.map(\.bag))
     }
 
@@ -61,9 +61,12 @@ public enum Suggest {
         }
     }
 
-    /// Half the average gap between what was suggested and where bags ended up.
+    /// Half the average gap, in clicks, between what was suggested and where bags ended up.
     static func bias(_ log: [Bag]) -> Double {
-        let misses = log.compactMap { b in b.grind.flatMap { g in b.suggested.map { g - $0 } } }
+        let misses = log.compactMap { b -> Double? in
+            guard let g = b.grind.flatMap(Dial.clicks), let s = b.suggested.flatMap(Dial.clicks) else { return nil }
+            return Double(g - s)
+        }
         return misses.isEmpty ? 0 : misses.reduce(0, +) / Double(misses.count) / 2
     }
 

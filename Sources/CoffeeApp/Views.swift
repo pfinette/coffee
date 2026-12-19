@@ -278,8 +278,8 @@ struct FieldBox: ViewModifier {
     }
 }
 
-/// The dialed-in setting, typed where the number stands. Return saves; ↑ and ↓ step by a tenth;
-/// an empty field goes back to the suggestion.
+/// The dialed-in setting, typed where the number stands. Return saves; ↑ and ↓ step one click
+/// on the dial; an empty field goes back to the suggestion. A setting the dial lacks is refused.
 struct GrindField: View {
     let bag: Bag
     let size: CGFloat
@@ -302,26 +302,27 @@ struct GrindField: View {
             .modifier(FieldBox(active: focused, height: size * 1.25))
             .onSubmit(save)
             .onChange(of: focused) { if !focused { save() } }
-            .onKeyPress(.upArrow) { step(0.1) }
-            .onKeyPress(.downArrow) { step(-0.1) }
+            .onKeyPress(.upArrow) { step(1) }
+            .onKeyPress(.downArrow) { step(-1) }
             .onAppear { text = bag.grind.map(formatGrind) ?? "" }
             .onChange(of: bag.grind) { text = bag.grind.map(formatGrind) ?? "" }
-            .help("Return saves. ↑ and ↓ step by 0.1. Clear it to go back to the suggestion.")
+            .help("Return saves. ↑ and ↓ step one click: 8.4, 9.0. Clear it to go back to the suggestion.")
             .accessibilityLabel("Grind")
     }
 
     private var placeholder: String { Model.shared.suggestion(for: bag).map { formatGrind($0.grind) } ?? "–" }
 
-    private func step(_ by: Double) -> KeyPress.Result {
-        let base = Double(text.replacingOccurrences(of: ",", with: ".")) ?? Model.shared.setting(for: bag) ?? 8
-        text = formatGrind(((base + by) * 10).rounded() / 10)
+    private func step(_ by: Int) -> KeyPress.Result {
+        let typed = Double(text.replacingOccurrences(of: ",", with: ".")).flatMap { Dial.step($0, by: by) }
+        guard let g = typed ?? Model.shared.setting(for: bag).flatMap({ Dial.step($0, by: by) }) ?? Dial.step(8, by: by) else { return .handled }
+        text = formatGrind(g)
         save()
         return .handled
     }
 
     private func save() {
         let t = text.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: ",", with: ".")
-        let g = t.isEmpty ? nil : Double(t).map { ($0 * 10).rounded() / 10 }
+        let g = t.isEmpty ? nil : Double(t).flatMap { Dial.clicks($0) }.map(Dial.setting)
         guard t.isEmpty || g != nil else { text = bag.grind.map(formatGrind) ?? ""; return }
         guard g != bag.grind else { return }
         Model.shared.change(bag.id) { $0.grind = g }

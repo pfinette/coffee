@@ -50,7 +50,8 @@ struct Args {
 
 func number(_ s: String) throws -> Double {
     guard let g = Double(s.replacingOccurrences(of: ",", with: ".")) else { throw CoffeeError("\"\(s)\" isn't a grind setting.") }
-    return g
+    guard Dial.clicks(g) != nil else { throw CoffeeError("\(s) isn't on the dial. \(Dial.hint)") }
+    return (g * 10).rounded() / 10
 }
 
 func ratio(_ s: String) throws -> Double {

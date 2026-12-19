@@ -13,14 +13,14 @@ When a new bag arrives, paste a link to it. Claude reads the roaster's page for 
 - **The shelf.** Bags you're drinking now sit at the top. Their grind setting is the largest thing in the window.
 - **Ratio.** Each bag can carry its shot ratio, such as 1:2.5, shown beside the grind. Type it as 1:2.5 or 2.5. A new bag picks it up from the roaster's espresso recipe when the page has one.
 - **Earlier bags.** Everything else sits below, one per row, sorted by grind, rating or newest. A star marks a Standout, a dot marks Again and a dash marks Pass.
-- **Edit in place.** Click a bag to open it. The setting becomes a field, Return saves it, ↑ and ↓ step it by 0.1, Pass, Again and Standout take a click to rate, a pass can say why (flat, wild, sour, muddy), and a notes line holds your comment. Esc closes it.
-- **New bag (⌘N).** Paste a link or the bag's description. Claude pulls out the facts, and Coffee shows a starting grind with a one-line reason, such as "Start near here. Like Peru Cajamarca (8.5), Guatemala Antigua (8.4)." When nothing in the log is close, it says the number is a guess.
+- **Edit in place.** Click a bag to open it. The setting becomes a field, Return saves it, ↑ and ↓ step it one click on the dial (8.3, 8.4, 9.0), Pass, Again and Standout take a click to rate, a pass can say why (flat, wild, sour, muddy), and a notes line holds your comment. Esc closes it.
+- **New bag (⌘N).** Paste a link or the bag's description. Claude pulls out the facts, and Coffee shows a starting grind with a one-line reason, such as "Start near here. Like Peru Cajamarca (8.3), Guatemala Antigua (9.0)." When nothing in the log is close, it says the number is a guess.
 - **It learns from misses.** Each bag keeps the setting Coffee suggested. Half the average gap between suggestions and the settings you dialed in shifts later suggestions.
 - **A command line too.** The `coffee` command reads and writes the same file, so scripts and AI assistants can log a bag or read the whole log.
 
 ## How the suggestion works
 
-Claude only reads. The grind comes from your own log. Coffee takes the three closest bags you've dialed in, weighted by how alike they are and by your verdict. A pass counts least, because a pass often means the bag was never dialed right. Closeness counts the process (washed, honey, natural, anaerobic, co-ferment), the origin, decaf, roast level and roaster. Freshness and the weather still move the dial, so treat the number as a place to start.
+Claude only reads. The grind comes from your own log. Coffee takes the three closest bags you've dialed in, weighted by how alike they are and by your verdict. A pass counts least, because a pass often means the bag was never dialed right. Closeness counts the process (washed, honey, natural, anaerobic, co-ferment), the origin, decaf, roast level and roaster. The math runs in clicks, because the dial has five per number (8.0 to 8.4, then 9.0), so every suggestion is a setting the grinder has. Freshness and the weather still move the dial, so treat the number as a place to start.
 
 ## Install
 

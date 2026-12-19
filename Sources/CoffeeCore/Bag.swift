@@ -131,6 +131,33 @@ public enum Roast: String, Codable, CaseIterable, Sendable {
 /// Grind settings print with one decimal: 8.4, 5.0.
 public func formatGrind(_ g: Double) -> String { String(format: "%.1f", g) }
 
+/// The grinder's dial has five clicks per number: 8.0, 8.1, 8.2, 8.3, 8.4, then 9.0.
+/// Math on settings runs in clicks, so 8.4 and 9.0 sit one click apart.
+public enum Dial {
+    public static let clicksPerNumber = 5
+
+    /// 8.4 → 44 clicks. Nil for a setting the dial doesn't have, such as 8.7.
+    public static func clicks(_ g: Double) -> Int? {
+        let tenths = Int((g * 10).rounded())
+        guard tenths >= 0, tenths % 10 < clicksPerNumber else { return nil }
+        return tenths / 10 * clicksPerNumber + tenths % 10
+    }
+
+    /// 44 clicks → 8.4.
+    public static func setting(_ clicks: Int) -> Double {
+        let c = max(clicks, 0)
+        return Double(c / clicksPerNumber) + Double(c % clicksPerNumber) / 10
+    }
+
+    /// The nearest real setting to a click count that came out of averaging.
+    public static func setting(nearest clicks: Double) -> Double { setting(Int(clicks.rounded())) }
+
+    /// Moves a setting by whole clicks: 8.4 up one is 9.0.
+    public static func step(_ g: Double, by n: Int) -> Double? { clicks(g).map { setting($0 + n) } }
+
+    public static let hint = "The dial goes 8.0, 8.1, 8.2, 8.3, 8.4, then 9.0."
+}
+
 /// Ratios print as 1:2, 1:2.5, 1:2.25.
 public func formatRatio(_ r: Double) -> String {
     var s = String(format: "%.2f", r)
