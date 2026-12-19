@@ -25,7 +25,12 @@ public enum Reader {
             c.path += ".json"
             if let json = c.url, let data = try? await get(json),
                let product = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["product"] as? [String: Any] {
-                let parts = ["vendor", "title", "product_type", "tags", "body_html"].compactMap { k in product[k].map { "\(k): \($0)" } }
+                var parts = ["vendor", "title", "product_type", "tags", "body_html"].compactMap { k in product[k].map { "\(k): \($0)" } }
+
+                // Perc prints its espresso recipe on the page, not in the product data.
+                if let page = try? await get(url), let recipe = espresso(in: String(decoding: page, as: UTF8.self)) {
+                    parts.append(recipe)
+                }
                 return strip(parts.joined(separator: "\n"))
             }
         }
@@ -38,6 +43,15 @@ public enum Reader {
         let (data, resp) = try await URLSession.shared.data(for: req)
         guard (resp as? HTTPURLResponse)?.statusCode == 200 else { throw CoffeeError("Couldn't open \(url.host() ?? "the link").") }
         return data
+    }
+
+    /// "Espresso recipe: dose 16g, yield 40g" from a page's brew block, such as Perc's
+    /// "Breville Espresso | GRIND: 8 | DOSE: 16g | WATER: 40g".
+    static func espresso(in html: String) -> String? {
+        let pattern = #"(?is)espresso.{0,80}?dose:\s*(\d+(?:\.\d+)?)\s*g.{0,40}?(?:water|yield|out):\s*(\d+(?:\.\d+)?)\s*g"#
+        guard let m = strip(html).firstMatch(of: try! Regex(pattern)),
+              let dose = m[1].substring, let out = m[2].substring else { return nil }
+        return "Espresso recipe: dose \(dose)g, yield \(out)g"
     }
 
     /// Visible text only, capped so a bloated page stays a small request.
@@ -55,6 +69,7 @@ public enum Reader {
     struct Facts: Decodable {
         let roaster, coffee, origin, process, roast, variety, tasting: String
         let decaf: Bool
+        let espresso_dose, espresso_yield: Double
     }
 
     static let system = """
@@ -72,12 +87,15 @@ public enum Reader {
     - decaf: true only for decaffeinated coffee.
     - variety: e.g. "Pink Bourbon". Empty if not given.
     - tasting: the roaster's tasting notes, lowercase, comma-separated, e.g. "cherry cola, simple syrup, blood orange".
+    - espresso_dose, espresso_yield: grams in and grams out of the roaster's espresso recipe, e.g. 16 and 40. \
+    The yield may be called water, yield or out. A ratio such as 1:2.5 alone means dose 1 and yield 2.5. \
+    0 for both if the text gives no espresso recipe.
     """
 
     static let schema: [String: Any] = [
         "type": "object",
         "additionalProperties": false,
-        "required": ["roaster", "coffee", "origin", "process", "roast", "decaf", "variety", "tasting"],
+        "required": ["roaster", "coffee", "origin", "process", "roast", "decaf", "variety", "tasting", "espresso_dose", "espresso_yield"],
         "properties": [
             "roaster": ["type": "string"],
             "coffee": ["type": "string"],
@@ -87,6 +105,8 @@ public enum Reader {
             "decaf": ["type": "boolean"],
             "variety": ["type": "string"],
             "tasting": ["type": "string"],
+            "espresso_dose": ["type": "number"],
+            "espresso_yield": ["type": "number"],
         ],
     ]
 
@@ -124,10 +144,12 @@ public enum Reader {
               let facts = try? JSONDecoder().decode(Facts.self, from: Data(out.utf8))
         else { throw CoffeeError("Claude's answer didn't parse.") }
 
+        let ratio = facts.espresso_dose > 0 && facts.espresso_yield > 0
+            ? ((facts.espresso_yield / facts.espresso_dose) * 100).rounded() / 100 : nil
         return Bag(roaster: facts.roaster, coffee: facts.coffee, origin: facts.origin,
                    process: Processing(rawValue: facts.process) ?? .unknown, roast: Roast(rawValue: facts.roast) ?? .light,
                    decaf: facts.decaf, variety: facts.variety.isEmpty ? nil : facts.variety,
-                   tasting: facts.tasting.isEmpty ? nil : facts.tasting)
+                   tasting: facts.tasting.isEmpty ? nil : facts.tasting, ratio: ratio)
     }
 }
 

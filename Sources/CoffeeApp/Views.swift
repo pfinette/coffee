@@ -142,7 +142,15 @@ struct ShelfBag: View {
                         }
                         .onTapGesture { model.selection = bag.id }
                         .accessibilityLabel("Grind \(model.setting(for: bag).map(formatGrind) ?? "unknown")")
-                    Text(bag.grind != nil ? "Dialed" : s == nil ? "Not dialed" : "Suggested").sans(12).foregroundStyle(Theme.soft)
+                    HStack(spacing: 4) {
+                        if open {
+                            RatioField(bag: bag, size: 12, width: 44)
+                            Text("·").sans(12).foregroundStyle(Theme.soft)
+                        } else if let r = bag.ratio {
+                            Text(formatRatio(r) + " ·").sans(12).foregroundStyle(Theme.soft)
+                        }
+                        Text(bag.grind != nil ? "Dialed" : s == nil ? "Not dialed" : "Suggested").sans(12).foregroundStyle(Theme.soft)
+                    }
                 }
             }
             if open {
@@ -190,6 +198,14 @@ struct LogBag: View {
                     .padding(.top, 9)
                 VerdictMark(bag: bag)
                     .frame(height: 34)
+                Group {
+                    if open {
+                        RatioField(bag: bag, size: 15, width: 56)
+                    } else {
+                        Text(bag.ratio.map(formatRatio) ?? "").sans(15).foregroundStyle(Theme.soft)
+                    }
+                }
+                .frame(width: 56, height: 34, alignment: .trailing)
                 Group {
                     if open {
                         GrindField(bag: bag, size: 15, color: Theme.ink, width: 40, trailing: true)
@@ -309,6 +325,42 @@ struct GrindField: View {
         guard t.isEmpty || g != nil else { text = bag.grind.map(formatGrind) ?? ""; return }
         guard g != bag.grind else { return }
         Model.shared.change(bag.id) { $0.grind = g }
+    }
+}
+
+/// The shot ratio, typed as 1:2.5 or 2.5. Return saves; an empty field clears it.
+struct RatioField: View {
+    let bag: Bag
+    let size: CGFloat
+    let width: CGFloat
+    @State private var text = ""
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        TextField("", text: $text, prompt: Text("1:–").foregroundStyle(Theme.soft))
+            .textFieldStyle(.plain)
+            .font(Theme.font(size))
+            .foregroundStyle(Theme.soft)
+            .multilineTextAlignment(.trailing)
+            .offset(y: Theme.drop(size) / 2)
+            .frame(width: width)
+            .focused($focused)
+            .modifier(FieldBox(active: focused, height: max(size * 1.25, 20)))
+            .onSubmit(save)
+            .onChange(of: focused) { if !focused { save() } }
+            .onAppear { text = bag.ratio.map(formatRatio) ?? "" }
+            .onChange(of: bag.ratio) { text = bag.ratio.map(formatRatio) ?? "" }
+            .help("Ratio, as 1:2.5 or 2.5. Return saves.")
+            .accessibilityLabel("Ratio")
+    }
+
+    private func save() {
+        let t = text.trimmingCharacters(in: .whitespaces)
+        let r = t.isEmpty ? nil : parseRatio(t)
+        guard t.isEmpty || r != nil else { text = bag.ratio.map(formatRatio) ?? ""; return }
+        text = r.map(formatRatio) ?? ""
+        guard r != bag.ratio else { return }
+        Model.shared.change(bag.id) { $0.ratio = r }
     }
 }
 

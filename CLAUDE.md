@@ -16,6 +16,7 @@ A coffee log built around grinder settings. The bag on the shelf shows its setti
 - One JSON file at `~/.config/coffee/coffees.json`. `COFFEE_DATA` points elsewhere, for tests and screenshots.
 - Every change rereads the file, applies itself and writes atomically, so the app and the command never overwrite each other. The app rereads the file when it changes.
 - Read the log with `coffee list --json`. Bags not yet dialed carry a `suggestion`.
+- `ratio` is grams out per gram in: 2.5 is a 1:2.5 shot. Pascal always doses 16 g, so the app shows only the ratio.
 - `verdict` is pass, again or standout. A pass may carry `reasons`: flat, wild (too little or too much character), sour, muddy (too sharp or too heavy).
 
 ## Suggestion
@@ -30,6 +31,7 @@ A coffee log built around grinder settings. The bag on the shelf shows its setti
 - Claude extracts facts only. The log does the math.
 - Model `claude-opus-5-5`, effort low, structured output, server-side refusal fallback.
 - Shopify shops (Perc) serve product data at the product path plus `.json`. Other pages are stripped to text.
+- Perc's espresso recipe ("Breville Espresso", dose and water or yield) sits only on the HTML page, so the reader fetches that too. Claude returns dose and yield, and the code divides.
 - Credentials: keychain service `coffee`, account `anthropic-api-key`, then `ANTHROPIC_API_KEY`, then an `ant auth login` profile.
 
 ```bash

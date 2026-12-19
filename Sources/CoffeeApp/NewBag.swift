@@ -77,7 +77,8 @@ struct NewBagPanel: View {
             Spacer(minLength: 0)
             VStack(alignment: .trailing, spacing: 2) {
                 Text(s.map { formatGrind($0.grind) } ?? "–").sans(44).foregroundStyle(Theme.now)
-                Text(s == nil ? "No bags to compare" : "Suggested").sans(12).foregroundStyle(Theme.soft)
+                Text((bag.ratio.map { formatRatio($0) + " · " } ?? "") + (s == nil ? "No bags to compare" : "Suggested"))
+                    .sans(12).foregroundStyle(Theme.soft)
             }
         }
         .frame(minHeight: 130, alignment: .top)

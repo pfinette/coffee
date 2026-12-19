@@ -11,6 +11,7 @@ When a new bag arrives, paste a link to it. Claude reads the roaster's page for 
 ## How it works
 
 - **The shelf.** Bags you're drinking now sit at the top. Their grind setting is the largest thing in the window.
+- **Ratio.** Each bag can carry its shot ratio, such as 1:2.5, shown beside the grind. Type it as 1:2.5 or 2.5. A new bag picks it up from the roaster's espresso recipe when the page has one.
 - **Earlier bags.** Everything else sits below, one per row, sorted by grind, rating or newest. A star marks a Standout, a dot marks Again and a dash marks Pass.
 - **Edit in place.** Click a bag to open it. The setting becomes a field, Return saves it, ↑ and ↓ step it by 0.1, Pass, Again and Standout take a click to rate, a pass can say why (flat, wild, sour, muddy), and a notes line holds your comment. Esc closes it.
 - **New bag (⌘N).** Paste a link or the bag's description. Claude pulls out the facts, and Coffee shows a starting grind with a one-line reason, such as "Start near here. Like Peru Cajamarca (8.5), Guatemala Antigua (8.4)." When nothing in the log is close, it says the number is a guess.
@@ -45,6 +46,7 @@ coffee new <link|text> [--dry]   Claude reads the bag, a starting grind is sugge
                                  the bag goes on the shelf
 coffee add --coffee C --origin O --process P [...]
 coffee grind <bag> <setting>     record the dialed-in setting
+coffee ratio <bag> <ratio>       record the shot ratio, as 1:2.5 or 2.5
 coffee rate <bag> <verdict> [reasons] [notes]
                                  rate it: pass, again or standout. A pass can add
                                  flat, wild, sour or muddy before the comment.

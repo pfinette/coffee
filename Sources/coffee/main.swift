@@ -7,14 +7,15 @@ coffee: a log built around grinder settings.
   coffee [list] [--json]           every bag, shelf first; --json adds suggestions
   coffee new <link|text> [--dry]   Claude reads the bag, a starting grind is suggested, the bag goes on the shelf
   coffee add --coffee C --origin O --process P [--roaster R] [--roast light|medium|dark] [--decaf]
-           [--variety V] [--tasting T] [--grind G] [--verdict V] [--notes T] [--shelf] [--dry]
+           [--variety V] [--tasting T] [--grind G] [--ratio R] [--verdict V] [--notes T] [--shelf] [--dry]
   coffee grind <bag> <setting>     record the dialed-in setting
+  coffee ratio <bag> <ratio>       record the shot ratio, as 1:2.5 or 2.5; "-" clears it
   coffee rate <bag> <verdict> [reasons] [notes]
                                    rate it: pass, again or standout. A pass can add
                                    flat, wild, sour or muddy before the comment.
   coffee note <bag> <text>         replace the comment
   coffee set <bag> [--coffee C] [--roaster R] [--origin O] [--process P] [--roast R] [--variety V]
-           [--tasting T] [--url U] [--decaf yes|no]   correct a bag's facts
+           [--tasting T] [--url U] [--ratio R] [--decaf yes|no]   correct a bag's facts
   coffee shelf <bag> [--off]       put a bag on the shelf or take it off
   coffee rm <bag>                  delete a bag
   coffee path                      print the data file's path
@@ -52,6 +53,11 @@ func number(_ s: String) throws -> Double {
     return g
 }
 
+func ratio(_ s: String) throws -> Double {
+    guard let r = parseRatio(s) else { throw CoffeeError("\"\(s)\" isn't a ratio. Write it as 1:2.5 or 2.5.") }
+    return r
+}
+
 func verdict(_ s: String) throws -> Verdict {
     guard let v = Verdict(rawValue: s.lowercased()) else { throw CoffeeError("A verdict is pass, again or standout.") }
     return v
@@ -62,8 +68,9 @@ func line(_ b: Bag, _ log: [Bag]) -> String {
     if let grind = b.grind { g = formatGrind(grind) + " " } else if let s = Suggest.grind(for: b, from: log) {
         g = formatGrind(s.grind) + "?"
     } else { g = "  - " }
+    let r = (b.ratio.map(formatRatio) ?? "").padding(toLength: 6, withPad: " ", startingAt: 0)
     let name = b.coffee.padding(toLength: 40, withPad: " ", startingAt: 0)
-    return "\((b.verdict?.rawValue ?? "").padding(toLength: 8, withPad: " ", startingAt: 0))  \(g.leftPadded(5))  \(name)  \(b.facts)"
+    return "\((b.verdict?.rawValue ?? "").padding(toLength: 8, withPad: " ", startingAt: 0))  \(g.leftPadded(5))  \(r)  \(name)  \(b.facts)"
 }
 
 extension String {
@@ -81,6 +88,7 @@ func json(_ bags: [Bag], _ log: [Bag]) throws -> String {
         func tidy(_ g: Double) -> Decimal { Decimal(string: formatGrind(g))! }
         if let g = b.grind { o["grind"] = tidy(g) }
         if let g = b.suggested { o["suggested"] = tidy(g) }
+        if let r = b.ratio { o["ratio"] = Decimal(string: String(format: "%.2f", r))! }
         if b.grind == nil, let s = Suggest.grind(for: b, from: log) {
             o["suggestion"] = ["grind": tidy(s.grind), "confidence": s.confidence.rawValue, "reason": s.reason]
         }
@@ -101,6 +109,7 @@ func store(_ bag: Bag, dry: Bool, asJSON: Bool) throws {
     if asJSON { print(try json([bag], log)); return }
     print(bag.coffee)
     print("  " + bag.facts + (bag.tasting.map { " · \($0)" } ?? ""))
+    if let r = bag.ratio { print("  Ratio \(formatRatio(r))") }
     if let g = bag.grind {
         print("  Grind \(formatGrind(g))")
     } else if let s {
@@ -143,7 +152,7 @@ func main() async throws {
         guard let roast = Roast(rawValue: o["roast"] ?? "light") else { throw CoffeeError("Roast is light, medium or dark.") }
         let bag = Bag(roaster: o["roaster"] ?? "", coffee: try args.required("coffee"), origin: try args.required("origin"),
                       process: process, roast: roast, decaf: args.flags.contains("decaf"), variety: o["variety"],
-                      tasting: o["tasting"], grind: try o["grind"].map(number), verdict: try o["verdict"].map(verdict),
+                      tasting: o["tasting"], grind: try o["grind"].map(number), ratio: try o["ratio"].map(ratio), verdict: try o["verdict"].map(verdict),
                       notes: o["notes"] ?? "", onShelf: args.flags.contains("shelf"))
         try store(bag, dry: args.flags.contains("dry"), asJSON: args.flags.contains("json"))
 
@@ -152,6 +161,12 @@ func main() async throws {
         let g = try number(p[1])
         let name = try Store.update { bags in let i = try bags.index(matching: p[0]); bags[i].grind = g; return bags[i].coffee }
         print("\(name): \(formatGrind(g))")
+
+    case "ratio":
+        guard p.count == 2 else { throw CoffeeError("Usage: coffee ratio <bag> <ratio>") }
+        let r = p[1] == "-" ? nil : try ratio(p[1])
+        let name = try Store.update { bags in let i = try bags.index(matching: p[0]); bags[i].ratio = r; return bags[i].coffee }
+        print("\(name): \(r.map(formatRatio) ?? "no ratio")")
 
     case "rate":
         guard p.count >= 2 else { throw CoffeeError("Usage: coffee rate <bag> <verdict> [reasons] [notes]") }
@@ -182,12 +197,14 @@ func main() async throws {
     case "set":
         guard p.count == 1, !args.options.isEmpty else { throw CoffeeError("Usage: coffee set <bag> --field value") }
         let o = args.options
-        let known: Set<String> = ["coffee", "roaster", "origin", "process", "roast", "variety", "tasting", "url", "decaf"]
+        let known: Set<String> = ["coffee", "roaster", "origin", "process", "roast", "variety", "tasting", "url", "ratio", "decaf"]
         if let bad = o.keys.first(where: { !known.contains($0) }) { throw CoffeeError("Unknown field --\(bad).") }
         let process = try o["process"].map { v in try Processing(rawValue: v) ?? { throw CoffeeError("Unknown process \"\(v)\".") }() }
         let roast = try o["roast"].map { v in try Roast(rawValue: v) ?? { throw CoffeeError("Roast is light, medium or dark.") }() }
+        let r = try o["ratio"].map { $0.isEmpty || $0 == "-" ? nil : try ratio($0) }
         let name = try Store.update { bags in
             let i = try bags.index(matching: p[0])
+            if let r { bags[i].ratio = r }
             if let v = o["coffee"] { bags[i].coffee = v }
             if let v = o["roaster"] { bags[i].roaster = v }
             if let v = o["origin"] { bags[i].origin = v }

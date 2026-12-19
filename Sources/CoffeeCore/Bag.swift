@@ -20,6 +20,9 @@ public struct Bag: Codable, Identifiable, Equatable, Sendable {
     /// What was suggested when the bag came in. Kept to learn from the miss.
     public var suggested: Double?
 
+    /// Grams out per gram in: 2.5 is a 1:2.5 shot. Nil until known.
+    public var ratio: Double?
+
     /// Whether Pascal would buy it again. Nil until rated.
     public var verdict: Verdict?
 
@@ -31,7 +34,7 @@ public struct Bag: Codable, Identifiable, Equatable, Sendable {
     public var url: String?
 
     public init(id: UUID = UUID(), roaster: String, coffee: String, origin: String, process: Processing, roast: Roast = .light,
-                decaf: Bool = false, variety: String? = nil, tasting: String? = nil, grind: Double? = nil, suggested: Double? = nil,
+                decaf: Bool = false, variety: String? = nil, tasting: String? = nil, grind: Double? = nil, suggested: Double? = nil, ratio: Double? = nil,
                 verdict: Verdict? = nil, reasons: [Reason]? = nil, notes: String = "", onShelf: Bool = false, added: Date = Date(), url: String? = nil) {
         self.id = id
         self.roaster = roaster
@@ -44,6 +47,7 @@ public struct Bag: Codable, Identifiable, Equatable, Sendable {
         self.tasting = tasting
         self.grind = grind
         self.suggested = suggested
+        self.ratio = ratio
         self.verdict = verdict
         self.reasons = reasons
         self.notes = notes
@@ -126,6 +130,22 @@ public enum Roast: String, Codable, CaseIterable, Sendable {
 
 /// Grind settings print with one decimal: 8.4, 5.0.
 public func formatGrind(_ g: Double) -> String { String(format: "%.1f", g) }
+
+/// Ratios print as 1:2, 1:2.5, 1:2.25.
+public func formatRatio(_ r: Double) -> String {
+    var s = String(format: "%.2f", r)
+    while s.hasSuffix("0") { s.removeLast() }
+    if s.hasSuffix(".") { s.removeLast() }
+    return "1:" + s
+}
+
+/// Reads "1:2.5", "2.5" or "1:2,5" as 2.5, rounded to a hundredth.
+public func parseRatio(_ s: String) -> Double? {
+    var t = s.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: ",", with: ".")
+    if t.hasPrefix("1:") { t.removeFirst(2) }
+    guard let r = Double(t), r > 0 else { return nil }
+    return (r * 100).rounded() / 100
+}
 
 // MARK: - Store
 
