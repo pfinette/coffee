@@ -112,7 +112,7 @@ public enum Reader {
 
     static func extract(_ text: String) async throws -> Bag {
         let body: [String: Any] = [
-            "model": "claude-opus-5-5",
+            "model": "claude-opus-5-6",
             "max_tokens": 16000,
             // On a safety decline, the API retries on a fallback model inside the same call.
             "fallbacks": "default",
@@ -139,6 +139,7 @@ public enum Reader {
             throw CoffeeError("Claude answered \(status): \(message)")
         }
         guard json["stop_reason"] as? String != "refusal" else { throw CoffeeError("Claude declined to read this page.") }
+        guard json["stop_reason"] as? String != "schema_enforcement_failed" else { throw CoffeeError("Claude's answer didn't match the bag format. Try again.") }
         let blocks = json["content"] as? [[String: Any]] ?? []
         guard let out = blocks.first(where: { $0["type"] as? String == "text" })?["text"] as? String,
               let facts = try? JSONDecoder().decode(Facts.self, from: Data(out.utf8))
