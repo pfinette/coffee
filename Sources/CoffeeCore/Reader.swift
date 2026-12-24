@@ -1,6 +1,6 @@
 import Foundation
 
-/// Turns a product link or a pasted description into a Bag, with Claude reading the copy.
+/// Turns a product link or a pasted description into a Bag, with DeepSeek reading the copy.
 public enum Reader {
     public static func read(_ input: String) async throws -> Bag {
         let trimmed = input.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -64,7 +64,11 @@ public enum Reader {
         return String(s.prefix(40_000))
     }
 
-    // MARK: - Claude
+    // MARK: - Model
+
+    /// DeepSeek V4.1 Flash on Fireworks, which speaks the Anthropic Messages API. This host is US-only.
+    static let model = "accounts/fireworks/routers/deepseek-v4p1-flash-1214-us"
+    static let endpoint = URL(string: "https://us.api.fireworks.ai/inference/v1/messages")!
 
     struct Facts: Decodable {
         let roaster, coffee, origin, process, roast, variety, tasting: String
@@ -112,23 +116,16 @@ public enum Reader {
 
     static func extract(_ text: String) async throws -> Bag {
         let body: [String: Any] = [
-            "model": "claude-opus-5-6",
+            "model": model,
             "max_tokens": 16000,
-            // On a safety decline, the API retries on a fallback model inside the same call.
-            "fallbacks": "default",
             "system": system,
             "output_config": ["effort": "low", "format": ["type": "json_schema", "schema": schema]],
             "messages": [["role": "user", "content": text]],
         ]
-        var req = URLRequest(url: URL(string: "https://api.anthropic.com/v1/messages")!, timeoutInterval: 120)
+        var req = URLRequest(url: endpoint, timeoutInterval: 120)
         req.httpMethod = "POST"
         req.setValue("application/json", forHTTPHeaderField: "content-type")
-        req.setValue("2026-10-21", forHTTPHeaderField: "anthropic-version")
-        req.setValue("server-side-fallback-2026-07-01", forHTTPHeaderField: "anthropic-beta")
-        switch try Credentials.find() {
-        case let .key(k): req.setValue(k, forHTTPHeaderField: "x-api-key")
-        case let .token(t): req.setValue("Bearer \(t)", forHTTPHeaderField: "authorization")
-        }
+        req.setValue(try Credentials.key(), forHTTPHeaderField: "x-api-key")
         req.httpBody = try JSONSerialization.data(withJSONObject: body)
 
         let (data, resp) = try await URLSession.shared.data(for: req)
@@ -136,14 +133,14 @@ public enum Reader {
         let status = (resp as? HTTPURLResponse)?.statusCode ?? 0
         guard status == 200 else {
             let message = (json["error"] as? [String: Any])?["message"] as? String ?? "HTTP \(status)"
-            throw CoffeeError("Claude answered \(status): \(message)")
+            throw CoffeeError("Fireworks answered \(status): \(message)")
         }
-        guard json["stop_reason"] as? String != "refusal" else { throw CoffeeError("Claude declined to read this page.") }
-        guard json["stop_reason"] as? String != "schema_enforcement_failed" else { throw CoffeeError("Claude's answer didn't match the bag format. Try again.") }
+        guard json["stop_reason"] as? String != "refusal" else { throw CoffeeError("The model declined to read this page.") }
+        guard json["stop_reason"] as? String != "max_tokens" else { throw CoffeeError("The model's answer was cut off. Try again.") }
         let blocks = json["content"] as? [[String: Any]] ?? []
         guard let out = blocks.first(where: { $0["type"] as? String == "text" })?["text"] as? String,
               let facts = try? JSONDecoder().decode(Facts.self, from: Data(out.utf8))
-        else { throw CoffeeError("Claude's answer didn't parse.") }
+        else { throw CoffeeError("The model's answer didn't parse. Try again.") }
 
         let ratio = facts.espresso_dose > 0 && facts.espresso_yield > 0
             ? ((facts.espresso_yield / facts.espresso_dose) * 100).rounded() / 100 : nil
@@ -154,21 +151,13 @@ public enum Reader {
     }
 }
 
-/// The API key comes from the login keychain (service `coffee`, account `anthropic-api-key`),
-/// then ANTHROPIC_API_KEY, then an `ant auth login` profile.
+/// The Fireworks API key comes from FIREWORKS_API_KEY, then from the login keychain
+/// (service `fireworks`, account `coffee`).
 enum Credentials {
-    case key(String), token(String)
-
-    static func find() throws -> Credentials {
-        for service in ["coffee", "dial"] {
-            if let k = run("/usr/bin/security", ["find-generic-password", "-s", service, "-a", "anthropic-api-key", "-w"]) { return .key(k) }
-        }
-        if let k = ProcessInfo.processInfo.environment["ANTHROPIC_API_KEY"], !k.isEmpty { return .key(k) }
-        for ant in ["/opt/homebrew/bin/ant", "/usr/local/bin/ant", NSHomeDirectory() + "/.local/bin/ant"]
-        where FileManager.default.isExecutableFile(atPath: ant) {
-            if let t = run(ant, ["auth", "print-credentials", "--access-token"]) { return .token(t) }
-        }
-        throw CoffeeError("No Anthropic API key. Add one to the keychain under service \"coffee\", account \"anthropic-api-key\".")
+    static func key() throws -> String {
+        if let k = ProcessInfo.processInfo.environment["FIREWORKS_API_KEY"], !k.isEmpty { return k }
+        if let k = run("/usr/bin/security", ["find-generic-password", "-s", "fireworks", "-a", "coffee", "-w"]) { return k }
+        throw CoffeeError("No Fireworks API key. Add one to the keychain under service \"fireworks\", account \"coffee\".")
     }
 
     /// Reading through /usr/bin/security avoids a keychain prompt after every ad-hoc rebuild.

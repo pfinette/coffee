@@ -5,7 +5,7 @@ let usage = """
 coffee: a log built around grinder settings.
 
   coffee [list] [--json]           every bag, shelf first; --json adds suggestions
-  coffee new <link|text> [--dry]   Claude reads the bag, a starting grind is suggested, the bag goes on the shelf
+  coffee new <link|text> [--dry]   DeepSeek reads the bag, a starting grind is suggested, the bag goes on the shelf
   coffee add --coffee C --origin O --process P [--roaster R] [--roast light|medium|dark] [--decaf]
            [--variety V] [--tasting T] [--grind G] [--ratio R] [--verdict V] [--notes T] [--shelf] [--dry]
   coffee grind <bag> <setting>     record the dialed-in setting

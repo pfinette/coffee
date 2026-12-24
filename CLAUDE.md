@@ -6,7 +6,7 @@ A coffee log built around grinder settings. The bag on the shelf shows its setti
 
 - `Sources/CoffeeCore/Bag.swift`: the bag model and the JSON store
 - `Sources/CoffeeCore/Suggest.swift`: the grind suggestion (nearest neighbors)
-- `Sources/CoffeeCore/Reader.swift`: reads a product link or pasted text with Claude
+- `Sources/CoffeeCore/Reader.swift`: reads a product link or pasted text with DeepSeek
 - `Sources/coffee/main.swift`: the `coffee` command
 - `Sources/CoffeeApp/`: the window (hardware-ui quiet form after Dodo; orange marks only the shelf's settings)
 - `install.sh`: builds and installs `Coffee.app` to `/Applications/Werkzeuge` and `coffee` to `~/.local/bin`
@@ -26,16 +26,16 @@ A coffee log built around grinder settings. The bag on the shelf shows its setti
 - Each new bag stores what was suggested. Half the average miss shifts later suggestions.
 - Confidence is low when the nearest bag is far off or the three disagree by more than a step.
 
-## Claude
+## Reading a bag
 
-- Claude extracts facts only. The log does the math.
-- Model `claude-opus-5-6`, effort low, structured output, server-side refusal fallback.
+- The model extracts facts only. The log does the math.
+- DeepSeek V4.1 Flash on Fireworks' US-only endpoint, through its Anthropic-style Messages API: effort low, structured output.
 - Shopify shops (Perc) serve product data at the product path plus `.json`. Other pages are stripped to text.
-- Perc's espresso recipe ("Breville Espresso", dose and water or yield) sits only on the HTML page, so the reader fetches that too. Claude returns dose and yield, and the code divides.
-- Credentials: keychain service `coffee`, account `anthropic-api-key`, then `ANTHROPIC_API_KEY`, then an `ant auth login` profile.
+- Perc's espresso recipe ("Breville Espresso", dose and water or yield) sits only on the HTML page, so the reader fetches that too. The model returns dose and yield, and the code divides.
+- Credentials: `FIREWORKS_API_KEY`, then keychain service `fireworks`, account `coffee`.
 
 ```bash
-security add-generic-password -s coffee -a anthropic-api-key -w
+security add-generic-password -s fireworks -a coffee -w
 ```
 
 ## Dev
