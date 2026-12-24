@@ -23,7 +23,7 @@ struct MainWindow: View {
 
             if model.bags.isEmpty { empty } else { log }
         }
-        .frame(minWidth: 640, maxWidth: .infinity, minHeight: 460, maxHeight: .infinity)
+        .frame(minWidth: 720, maxWidth: .infinity, minHeight: 460, maxHeight: .infinity)
         .background(model.bags.isEmpty || model.shelf.isEmpty ? Theme.body : Theme.side)
         .ignoresSafeArea()
         .sheet(isPresented: $model.adding) { NewBagPanel() }
@@ -154,10 +154,13 @@ struct ShelfBag: View {
                 }
             }
             if open {
-                HStack(spacing: 20) {
-                    VerdictPicker(bag: bag)
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(spacing: 16) {
+                        VerdictPicker(bag: bag)
+                        Spacer(minLength: 0)
+                        Actions(bag: bag)
+                    }
                     NotesField(bag: bag)
-                    Actions(bag: bag)
                 }
             }
         }
